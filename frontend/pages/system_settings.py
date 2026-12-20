@@ -1,0 +1,226 @@
+"""System Settings & Diagnostics page (zero secrets exposed)."""
+
+from __future__ import annotations
+
+import pandas as pd
+import streamlit as st
+
+from backend.config import (
+    APP_VERSION,
+    RPM_THRESHOLDS,
+    TEMPERATURE_THRESHOLDS,
+    VIBRATION_THRESHOLDS,
+)
+from frontend.components.metric_cards import render_kpi_card, render_page_header
+from frontend.utils.api_client import DEFAULT_API_BASE_URL, FactoryAPIClient
+from frontend.utils.database import DatabaseSnapshot, compute_ai_insight_metrics
+from frontend.utils.formatting import COLORS, escape_html, render_badge
+
+
+def render(
+    snapshot: DatabaseSnapshot,
+    api_client: FactoryAPIClient,
+    health_data: dict | None,
+    backend_online: bool,
+    raw_snapshot: DatabaseSnapshot | None = None,
+) -> None:
+    """Render live backend/database/AI/n8n/Slack diagnostics without exposing any secrets."""
+    render_page_header(
+        title="System Settings & Diagnostics",
+        subtitle="Service health, read-only SQLite table metrics, integration status, and operating thresholds. No secrets or tokens are ever displayed.",
+        eyebrow="CONFIGURATION & HEALTH",
+        right_html=render_badge("normal", "Secrets Redacted"),
+    )
+    physical = raw_snapshot or snapshot
+
+    # Live read-only workflow status (safe server projection — no webhook URLs or tokens)
+    wf_res = api_client.get_workflow_status() if backend_online else None
+    wf_data = wf_res.data if (wf_res and wf_res.ok and isinstance(wf_res.data, dict)) else {}
+    n8n_reachable = bool(wf_data.get("n8n_reachable"))
+    webhook_configured = bool(wf_data.get("webhook_configured"))
+    pending_waits = int(wf_data.get("pending_waits") or 0)
+
+    ai_metrics = compute_ai_insight_metrics(snapshot.ai_insights) if snapshot.connected else {}
+    nvidia_state = (
+        "AVAILABLE" if ai_metrics.get("latest_available")
+        else ("FALLBACK" if (snapshot.connected and not snapshot.ai_insights.empty) else "NO DATA")
+    )
+    nvidia_color = (
+        COLORS["normal"] if nvidia_state == "AVAILABLE"
+        else (COLORS["warning"] if nvidia_state == "FALLBACK" else COLORS["text_muted"])
+    )
+
+    k1, k2, k3, k4, k5 = st.columns(5)
+    with k1:
+        render_kpi_card(
+            "FastAPI Backend",
+            "ONLINE" if backend_online else "OFFLINE",
+            health_data.get("version", APP_VERSION) if health_data else api_client.base_url,
+            COLORS["normal"] if backend_online else COLORS["critical"],
+            "🔌",
+        )
+    with k2:
+        render_kpi_card(
+            "SQLite Database",
+            "CONNECTED" if snapshot.connected else "ERROR",
+            f"{len(physical.tables_found)} tables (read-only)" if physical.connected else "Unavailable",
+            COLORS["normal"] if snapshot.connected else COLORS["critical"],
+            "🗄️",
+        )
+    with k3:
+        render_kpi_card(
+            "NVIDIA AI",
+            nvidia_state,
+            f"{ai_metrics.get('successful_count', 0)} success / {ai_metrics.get('failed_count', 0)} fail",
+            nvidia_color,
+            "✨",
+        )
+    with k4:
+        render_kpi_card(
+            "n8n Workflow",
+            "ONLINE" if n8n_reachable else ("OFFLINE" if backend_online else "UNKNOWN"),
+            f"Webhook cfg: {'Yes' if webhook_configured else 'No'} • Waits: {pending_waits}",
+            COLORS["normal"] if n8n_reachable else COLORS["warning"],
+            "🔁",
+        )
+    with k5:
+        render_kpi_card(
+            "Slack Alerts",
+            "EXTERNAL",
+            "Managed in n8n (not polled)",
+            COLORS["text_muted"],
+            "💬",
+        )
+
+    st.markdown("<div style='height:0.65rem'></div>", unsafe_allow_html=True)
+
+    c1, c2 = st.columns([1.15, 1.0])
+    with c1:
+        with st.container(border=True):
+            st.markdown("#### Backend Connection Settings")
+            new_url = st.text_input(
+                "FastAPI Base URL (session setting)",
+                value=st.session_state.get("api_base_url", DEFAULT_API_BASE_URL),
+                key="settings_api_url_input",
+            ).strip() or DEFAULT_API_BASE_URL
+
+            b1, b2 = st.columns(2)
+            with b1:
+                if st.button("Apply & Test Connection", type="primary", width="stretch", key="settings_apply_url"):
+                    st.session_state["api_base_url"] = new_url
+                    test_res = FactoryAPIClient(base_url=new_url).health()
+                    if test_res.ok:
+                        st.success(f"Connected to {new_url} — {test_res.data}")
+                    else:
+                        st.error(f"Connection failed: {test_res.error}")
+            with b2:
+                if st.button("Reset to Default", width="stretch", key="settings_reset_url"):
+                    st.session_state["api_base_url"] = DEFAULT_API_BASE_URL
+                    st.rerun()
+
+            st.markdown(f"**SQLite Database Path (read-only):** `{snapshot.db_path}`")
+            if health_data:
+                with st.expander("Live GET /health JSON Response"):
+                    st.json(health_data)
+
+        # Safe workflow metadata (zero URLs or tokens)
+        st.markdown(
+            f"""
+            <div class="sf-panel">
+                <div class="sf-panel-title">
+                    <span>Workflow &amp; Integration Flags (Redacted View)</span>
+                    {render_badge("online" if n8n_reachable else "offline", "n8n Online" if n8n_reachable else "n8n Unreachable")}
+                </div>
+                <div class="sf-meta-grid-2">
+                    <div><div class="sf-meta-label">n8n Webhook Configured</div><div class="sf-meta-value">{'Yes (server .env)' if webhook_configured else 'No'}</div></div>
+                    <div><div class="sf-meta-label">Pending n8n Wait Nodes</div><div class="sf-meta-value sf-mono">{pending_waits}</div></div>
+                    <div><div class="sf-meta-label">Total DB Rows</div><div class="sf-meta-value sf-mono">{sum(physical.table_counts.values()) if physical.connected else 0} ({snapshot.total_excluded_records} excluded)</div></div>
+                    <div><div class="sf-meta-label">Slack Integration</div><div class="sf-meta-value">External n8n node (not directly monitored)</div></div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    with c2:
+        st.markdown("#### SQLite Table Row Counts (Raw vs. Validated)")
+        if physical.connected:
+            rows = [
+                {
+                    "Table": name,
+                    "Raw SQLite Rows": physical.table_counts[name],
+                    "Valid Operational Rows": snapshot.table_counts[name],
+                    "Excluded Invalid": snapshot.excluded_record_counts.get(name, 0),
+                }
+                for name in physical.table_counts
+            ]
+            st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+            if snapshot.excluded_machine_ids:
+                st.caption(
+                    f"Excluded invalid machine ID(s): {', '.join(snapshot.excluded_machine_ids)}. "
+                    "Records remain untouched in SQLite."
+                )
+        else:
+            st.error(f"Cannot inspect SQLite tables: {physical.error}")
+
+    st.markdown("#### Active Sensor Operating Thresholds (from `backend/config.py`)")
+    thresh_df = pd.DataFrame(
+        [
+            {
+                "Metric": "Temperature",
+                "Unit": TEMPERATURE_THRESHOLDS.unit,
+                "Normal Range": f"{TEMPERATURE_THRESHOLDS.normal_min} – {TEMPERATURE_THRESHOLDS.normal_max}",
+                "Warning Range": f"{TEMPERATURE_THRESHOLDS.warning_min}–{TEMPERATURE_THRESHOLDS.normal_min} or {TEMPERATURE_THRESHOLDS.normal_max}–{TEMPERATURE_THRESHOLDS.warning_max}",
+                "Critical Condition": f"< {TEMPERATURE_THRESHOLDS.warning_min} or > {TEMPERATURE_THRESHOLDS.warning_max}",
+            },
+            {
+                "Metric": "Vibration",
+                "Unit": VIBRATION_THRESHOLDS.unit,
+                "Normal Range": f"{VIBRATION_THRESHOLDS.normal_min} – {VIBRATION_THRESHOLDS.normal_max}",
+                "Warning Range": f"{VIBRATION_THRESHOLDS.normal_max} – {VIBRATION_THRESHOLDS.warning_max}",
+                "Critical Condition": f"> {VIBRATION_THRESHOLDS.warning_max}",
+            },
+            {
+                "Metric": "RPM",
+                "Unit": RPM_THRESHOLDS.unit,
+                "Normal Range": f"{RPM_THRESHOLDS.normal_min} – {RPM_THRESHOLDS.normal_max}",
+                "Warning Range": f"{RPM_THRESHOLDS.warning_min}–{RPM_THRESHOLDS.normal_min} or {RPM_THRESHOLDS.normal_max}–{RPM_THRESHOLDS.warning_max}",
+                "Critical Condition": f"< {RPM_THRESHOLDS.warning_min} or > {RPM_THRESHOLDS.warning_max}",
+            },
+        ]
+    )
+    st.dataframe(thresh_df, width="stretch", hide_index=True)
+
+    st.markdown("#### Architecture & Integration Status")
+    matrix_df = pd.DataFrame(
+        [
+            {"Component": "FastAPI REST Backend", "Status": "Implemented & Active", "Cost": "Free / OSS", "Notes": "11 endpoints on 127.0.0.1:8000 (incl. /ai-insights & /workflow/*)"},
+            {"Component": "SQLite Persistence", "Status": "Implemented & Active", "Cost": "Free / Built-in", "Notes": "8 tables incl. ai_insights & workflow_approvals in smart_factory.db"},
+            {"Component": "4 Factory Python Agents", "Status": "Implemented & Active", "Cost": "Free / OSS", "Notes": "Monitoring, Predictive, Decision, Orchestration"},
+            {"Component": "n8n Community Approval Flow", "Status": "Implemented (Docker)", "Cost": "Free / OSS", "Notes": "Wait registration + human approval callback sync"},
+            {"Component": "Slack Notifications", "Status": "External (n8n)", "Cost": "External", "Notes": "Not integrated directly in FastAPI/Streamlit codebase; status not polled"},
+            {"Component": "Streamlit Control Room UI", "Status": "Implemented & Active", "Cost": "Free / OSS", "Notes": "8 responsive pages, dark/light theme, Plotly visuals"},
+            {"Component": "2D Schematic Digital Twin", "Status": "Implemented (Simulated)", "Cost": "Free / OSS", "Notes": "2D factory floor map + CNC schematic synced to SQLite"},
+            {"Component": "NVIDIA Nemotron Advisory", "Status": "Implemented & Active (Advisory)", "Cost": "NVIDIA Build API", "Notes": "nvidia/nemotron-3.5-super-vl-120b-a12b; never overrides rules"},
+            {"Component": "NVIDIA NeMo Guardrails", "Status": "Planned (Not Active)", "Cost": "Free / OSS", "Notes": "Future safety policy guardrails"},
+            {"Component": "NVIDIA Omniverse / OpenUSD", "Status": "Planned (Not Active)", "Cost": "Hardware dependent", "Notes": "Future 3D Digital Twin live sync"},
+        ]
+    )
+    st.dataframe(matrix_df, width="stretch", hide_index=True)
+
+    st.markdown(
+        f"""
+        <div class="sf-panel" style="margin-top:0.5rem;">
+            <div class="sf-panel-title">
+                <span>Security, Safety &amp; Budget Compliance</span>
+                {render_badge("normal", "₹0 Paid APIs")}
+            </div>
+            <div style="font-size:0.82rem;color:var(--sf-text-secondary);line-height:1.55;">
+                • API keys, webhook URLs, bearer tokens, and Wait resume URLs are <strong>never exposed</strong> in the UI.<br>
+                • Dashboard accesses SQLite in <strong>strict read-only mode</strong>; all writes route through FastAPI.<br>
+                • All machine actions are <strong>simulated</strong> — no real industrial hardware is connected.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )

@@ -1,0 +1,33 @@
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# Database backups & runtime SQLite journals
+database/*.bak*
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+# Uncomment below if you do not want to commit the local demo database:
+# database/smart_factory.db
+
+# Virtual environment
+.venv/
+
+# Python cache & test artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Logs & OS/IDE metadata
+*.log
+.DS_Store
+.vscode/
+.idea/
+
+# Local database - preserve project data
+database/*.db
+database/*.db-*

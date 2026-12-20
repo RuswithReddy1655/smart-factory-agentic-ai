@@ -1,0 +1,114 @@
+"""Main entry point for the Smart Factory Agentic AI Streamlit Dashboard.
+
+Run with:
+    source .venv/bin/activate
+    streamlit run frontend/dashboard.py
+"""
+
+from __future__ import annotations
+
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+# Ensure repository root is importable when launched via `streamlit run frontend/dashboard.py`
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+import streamlit as st
+
+from backend.config import DEFAULT_DB_PATH
+from frontend.components.sidebar import render_sidebar
+from frontend.components.theme import inject_theme
+from frontend.pages import (
+    agent_intelligence,
+    digital_twin,
+    execution_history,
+    human_approval,
+    machine_monitoring,
+    overview,
+    predictive_maintenance,
+    system_settings,
+)
+from frontend.utils.api_client import DEFAULT_API_BASE_URL, FactoryAPIClient
+from frontend.utils.database import (
+    FactoryDataLoader,
+    filter_pending_executions,
+    filter_valid_snapshot,
+)
+
+
+def main() -> None:
+    st.set_page_config(
+        page_title="Smart Factory Agentic AI | Control Room",
+        page_icon="⚡",
+        layout="wide",
+        initial_sidebar_state="expanded",
+    )
+
+    inject_theme()
+
+    api_base_url = st.session_state.get("api_base_url", DEFAULT_API_BASE_URL)
+    api_client = FactoryAPIClient(base_url=api_base_url)
+    data_loader = FactoryDataLoader(db_path=DEFAULT_DB_PATH)
+
+    health_result = api_client.health()
+    backend_online = health_result.ok
+    health_data = health_result.data if health_result.ok else None
+
+    raw_snapshot = data_loader.load_snapshot()
+    snapshot = filter_valid_snapshot(raw_snapshot)
+    pending_count = (
+        len(filter_pending_executions(snapshot.executions))
+        if snapshot.connected
+        else 0
+    )
+    last_refresh = datetime.now(timezone.utc).strftime("%H:%M:%S UTC")
+
+    page = render_sidebar(
+        backend_online=backend_online,
+        db_connected=snapshot.connected,
+        pending_count=pending_count,
+        last_refresh=last_refresh,
+        api_url=api_base_url,
+    )
+
+    if not backend_online and page != "settings":
+        st.warning(
+            f"⚠️ FastAPI backend at `{api_base_url}` is unreachable ({health_result.error}). "
+            "Read-only historical telemetry from SQLite is still visible, but simulations and approvals are disabled."
+        )
+
+    if page == "overview":
+        overview.render(snapshot=snapshot, api_client=api_client)
+    elif page == "monitoring":
+        machine_monitoring.render(snapshot=snapshot, api_client=api_client)
+    elif page == "predictive":
+        predictive_maintenance.render(snapshot=snapshot)
+    elif page == "agents":
+        agent_intelligence.render(snapshot=snapshot, api_client=api_client)
+    elif page == "approval":
+        human_approval.render(
+            snapshot=snapshot,
+            api_client=api_client,
+            backend_online=backend_online,
+        )
+    elif page == "history":
+        execution_history.render(snapshot=snapshot)
+    elif page == "twin":
+        digital_twin.render(snapshot=snapshot, api_client=api_client)
+    elif page == "settings":
+        system_settings.render(
+            snapshot=snapshot,
+            raw_snapshot=raw_snapshot,
+            api_client=api_client,
+            health_data=health_data,
+            backend_online=backend_online,
+        )
+    else:
+        overview.render(snapshot=snapshot, api_client=api_client)
+
+
+if __name__ == "__main__":
+    main()
