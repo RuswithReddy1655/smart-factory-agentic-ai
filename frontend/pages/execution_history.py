@@ -25,12 +25,17 @@ from frontend.utils.formatting import (
 )
 
 
-def render(snapshot: DatabaseSnapshot) -> None:
+def render(snapshot: DatabaseSnapshot, demo_mode: bool = False) -> None:
     """Display full execution history, search, filters, status charts, and detail inspector."""
     render_page_header(
         title="Execution History & Audit Trail",
-        subtitle="Searchable record of simulated executions, human approvals, rejections, and immutable audit events.",
+        subtitle=(
+            "Synthetic demonstration execution history and simulated operator decisions."
+            if demo_mode
+            else "Searchable record of simulated executions, human approvals, rejections, and immutable audit events."
+        ),
         eyebrow="GOVERNANCE & TRACEABILITY",
+        right_html=render_badge("warning", "DEMO MODE") if demo_mode else "",
     )
 
     if not snapshot.connected:

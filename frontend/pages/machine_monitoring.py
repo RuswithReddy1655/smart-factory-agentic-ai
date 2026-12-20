@@ -44,12 +44,21 @@ def _filter_by_time_range(df: pd.DataFrame, selection: str) -> pd.DataFrame:
     return df[df["timestamp_dt"] >= cutoff].copy()
 
 
-def render(snapshot: DatabaseSnapshot, api_client: FactoryAPIClient) -> None:
+def render(
+    snapshot: DatabaseSnapshot,
+    api_client: FactoryAPIClient,
+    demo_mode: bool = False,
+) -> None:
     """Render live telemetry monitoring for stored machines."""
     render_page_header(
         title="Machine Monitoring",
-        subtitle="Real-time temperature, vibration, and RPM trends with active thresholds from SQLite sensor_readings.",
+        subtitle=(
+            "Synthetic temperature, vibration, and RPM trends with active operating thresholds."
+            if demo_mode
+            else "Real-time temperature, vibration, and RPM trends with active thresholds from SQLite sensor_readings."
+        ),
         eyebrow="TELEMETRY & SCADA",
+        right_html=render_badge("warning", "DEMO MODE") if demo_mode else "",
     )
 
     if not snapshot.connected:
@@ -63,7 +72,7 @@ def render(snapshot: DatabaseSnapshot, api_client: FactoryAPIClient) -> None:
             "Simulate a machine reading below to start plotting temperature, vibration, and RPM telemetry.",
         )
         with st.container(border=True):
-            render_simulator_panel(api_client, key_prefix="mon_empty_sim")
+            render_simulator_panel(api_client, key_prefix="mon_empty_sim", demo_mode=demo_mode)
         return
 
     machine_ids = sorted(readings["machine_id"].dropna().unique().tolist())
@@ -222,4 +231,5 @@ def render(snapshot: DatabaseSnapshot, api_client: FactoryAPIClient) -> None:
             key_prefix="mon_sim",
             title="Simulate New Reading & Run Agents",
             compact=True,
+            demo_mode=demo_mode,
         )

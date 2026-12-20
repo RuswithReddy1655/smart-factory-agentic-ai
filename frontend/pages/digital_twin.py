@@ -23,13 +23,24 @@ from frontend.utils.formatting import (
 )
 
 
-def render(snapshot: DatabaseSnapshot, api_client: FactoryAPIClient) -> None:
+def render(
+    snapshot: DatabaseSnapshot,
+    api_client: FactoryAPIClient,
+    demo_mode: bool = False,
+) -> None:
     """Render 2D factory floor layout and simulated CNC Digital Twin synced to SQLite telemetry."""
+    right_badges = render_badge("pending", "Omniverse 3D: Planned (Offline)")
+    if demo_mode:
+        right_badges = f'{render_badge("warning", "DEMO MODE")}{right_badges}'
     render_page_header(
         title="Digital Twin — 2D Factory Floor & CNC Asset",
-        subtitle="Interactive 2D Plotly factory layout and machine schematic driven by live SQLite telemetry.",
+        subtitle=(
+            "Interactive 2D Plotly factory layout and machine schematic powered by synthetic demo telemetry."
+            if demo_mode
+            else "Interactive 2D Plotly factory layout and machine schematic driven by live SQLite telemetry."
+        ),
         eyebrow="SIMULATED 2D DIGITAL TWIN",
-        right_html=render_badge("pending", "Omniverse 3D: Planned (Offline)"),
+        right_html=right_badges,
     )
 
     status_df = compute_machine_latest_status(snapshot) if snapshot.connected else None
@@ -155,6 +166,7 @@ def render(snapshot: DatabaseSnapshot, api_client: FactoryAPIClient) -> None:
             key_prefix="twin_sim",
             title="Drive Digital Twin State via Simulator",
             compact=True,
+            demo_mode=demo_mode,
         )
 
     st.markdown(

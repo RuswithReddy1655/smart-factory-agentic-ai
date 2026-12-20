@@ -28,21 +28,31 @@ from frontend.utils.formatting import (
 )
 
 
-def render(snapshot: DatabaseSnapshot, api_client: FactoryAPIClient) -> None:
+def render(
+    snapshot: DatabaseSnapshot,
+    api_client: FactoryAPIClient,
+    demo_mode: bool = False,
+) -> None:
     """Render the executive factory overview."""
     kpis = compute_overview_kpis(snapshot)
 
-    health_badge = ""
+    header_badges: list[str] = []
+    if demo_mode:
+        header_badges.append(render_badge("warning", "DEMO MODE"))
     if kpis["factory_health_score"] is not None:
         score = kpis["factory_health_score"]
         state = "normal" if score >= 70 else "warning" if score >= 40 else "critical"
-        health_badge = render_badge(state, f"Health Score: {score:.1f}%")
+        header_badges.append(render_badge(state, f"Health Score: {score:.1f}%"))
 
     render_page_header(
         title="Factory Operations Overview",
-        subtitle="Unified view of asset health, active alerts, agent decisions, and execution readiness from SQLite.",
+        subtitle=(
+            "Synthetic demonstration view of asset health, active alerts, agent decisions, and approval readiness."
+            if demo_mode
+            else "Unified view of asset health, active alerts, agent decisions, and execution readiness from SQLite."
+        ),
         eyebrow="COMMAND OVERVIEW",
-        right_html=health_badge,
+        right_html="".join(header_badges),
     )
 
     if not snapshot.connected:
@@ -238,4 +248,5 @@ def render(snapshot: DatabaseSnapshot, api_client: FactoryAPIClient) -> None:
             key_prefix="overview_sim",
             title="Quick Scenario Simulator — Run Multi-Agent Pipeline",
             compact=True,
+            demo_mode=demo_mode,
         )

@@ -23,71 +23,88 @@ def render(
     health_data: dict | None,
     backend_online: bool,
     raw_snapshot: DatabaseSnapshot | None = None,
+    demo_mode: bool = False,
 ) -> None:
     """Render live backend/database/AI/n8n/Slack diagnostics without exposing any secrets."""
+    right_badges = render_badge("normal", "Secrets Redacted")
+    if demo_mode:
+        right_badges = f'{render_badge("warning", "DEMO MODE")}{right_badges}'
     render_page_header(
         title="System Settings & Diagnostics",
-        subtitle="Service health, read-only SQLite table metrics, integration status, and operating thresholds. No secrets or tokens are ever displayed.",
+        subtitle=(
+            "PUBLIC DEMO MODE — All private backend, database, NVIDIA AI, n8n, and Slack integrations are disabled."
+            if demo_mode
+            else "Service health, read-only SQLite table metrics, integration status, and operating thresholds. No secrets or tokens are ever displayed."
+        ),
         eyebrow="CONFIGURATION & HEALTH",
-        right_html=render_badge("normal", "Secrets Redacted"),
+        right_html=right_badges,
     )
     physical = raw_snapshot or snapshot
 
-    # Live read-only workflow status (safe server projection — no webhook URLs or tokens)
-    wf_res = api_client.get_workflow_status() if backend_online else None
-    wf_data = wf_res.data if (wf_res and wf_res.ok and isinstance(wf_res.data, dict)) else {}
-    n8n_reachable = bool(wf_data.get("n8n_reachable"))
-    webhook_configured = bool(wf_data.get("webhook_configured"))
-    pending_waits = int(wf_data.get("pending_waits") or 0)
+    if demo_mode:
+        wf_data: dict = {}
+        n8n_reachable = False
+        webhook_configured = False
+        pending_waits = 0
+        nvidia_state = "DISABLED"
+        nvidia_color = COLORS["warning"]
+        ai_metrics: dict = {"successful_count": 0, "failed_count": 0}
+    else:
+        # Live read-only workflow status (safe server projection — no webhook URLs or tokens)
+        wf_res = api_client.get_workflow_status() if backend_online else None
+        wf_data = wf_res.data if (wf_res and wf_res.ok and isinstance(wf_res.data, dict)) else {}
+        n8n_reachable = bool(wf_data.get("n8n_reachable"))
+        webhook_configured = bool(wf_data.get("webhook_configured"))
+        pending_waits = int(wf_data.get("pending_waits") or 0)
 
-    ai_metrics = compute_ai_insight_metrics(snapshot.ai_insights) if snapshot.connected else {}
-    nvidia_state = (
-        "AVAILABLE" if ai_metrics.get("latest_available")
-        else ("FALLBACK" if (snapshot.connected and not snapshot.ai_insights.empty) else "NO DATA")
-    )
-    nvidia_color = (
-        COLORS["normal"] if nvidia_state == "AVAILABLE"
-        else (COLORS["warning"] if nvidia_state == "FALLBACK" else COLORS["text_muted"])
-    )
+        ai_metrics = compute_ai_insight_metrics(snapshot.ai_insights) if snapshot.connected else {}
+        nvidia_state = (
+            "AVAILABLE" if ai_metrics.get("latest_available")
+            else ("FALLBACK" if (snapshot.connected and not snapshot.ai_insights.empty) else "NO DATA")
+        )
+        nvidia_color = (
+            COLORS["normal"] if nvidia_state == "AVAILABLE"
+            else (COLORS["warning"] if nvidia_state == "FALLBACK" else COLORS["text_muted"])
+        )
 
     k1, k2, k3, k4, k5 = st.columns(5)
     with k1:
         render_kpi_card(
             "FastAPI Backend",
-            "ONLINE" if backend_online else "OFFLINE",
-            health_data.get("version", APP_VERSION) if health_data else api_client.base_url,
-            COLORS["normal"] if backend_online else COLORS["critical"],
+            "DEMO (DISABLED)" if demo_mode else ("ONLINE" if backend_online else "OFFLINE"),
+            "No backend calls in demo" if demo_mode else (health_data.get("version", APP_VERSION) if health_data else api_client.base_url),
+            COLORS["warning"] if demo_mode else (COLORS["normal"] if backend_online else COLORS["critical"]),
             "🔌",
         )
     with k2:
         render_kpi_card(
             "SQLite Database",
-            "CONNECTED" if snapshot.connected else "ERROR",
-            f"{len(physical.tables_found)} tables (read-only)" if physical.connected else "Unavailable",
-            COLORS["normal"] if snapshot.connected else COLORS["critical"],
+            "DISABLED" if demo_mode else ("CONNECTED" if snapshot.connected else "ERROR"),
+            "In-memory synthetic dataset" if demo_mode else (f"{len(physical.tables_found)} tables (read-only)" if physical.connected else "Unavailable"),
+            COLORS["warning"] if demo_mode else (COLORS["normal"] if snapshot.connected else COLORS["critical"]),
             "🗄️",
         )
     with k3:
         render_kpi_card(
             "NVIDIA AI",
             nvidia_state,
-            f"{ai_metrics.get('successful_count', 0)} success / {ai_metrics.get('failed_count', 0)} fail",
+            "Disabled in Public Demo" if demo_mode else f"{ai_metrics.get('successful_count', 0)} success / {ai_metrics.get('failed_count', 0)} fail",
             nvidia_color,
             "✨",
         )
     with k4:
         render_kpi_card(
             "n8n Workflow",
-            "ONLINE" if n8n_reachable else ("OFFLINE" if backend_online else "UNKNOWN"),
-            f"Webhook cfg: {'Yes' if webhook_configured else 'No'} • Waits: {pending_waits}",
-            COLORS["normal"] if n8n_reachable else COLORS["warning"],
+            "DISABLED" if demo_mode else ("ONLINE" if n8n_reachable else ("OFFLINE" if backend_online else "UNKNOWN")),
+            "Disabled in Public Demo" if demo_mode else f"Webhook cfg: {'Yes' if webhook_configured else 'No'} • Waits: {pending_waits}",
+            COLORS["warning"] if demo_mode else (COLORS["normal"] if n8n_reachable else COLORS["warning"]),
             "🔁",
         )
     with k5:
         render_kpi_card(
             "Slack Alerts",
-            "EXTERNAL",
-            "Managed in n8n (not polled)",
+            "DISABLED" if demo_mode else "EXTERNAL",
+            "Disabled in Public Demo" if demo_mode else "Managed in n8n (not polled)",
             COLORS["text_muted"],
             "💬",
         )
@@ -98,15 +115,21 @@ def render(
     with c1:
         with st.container(border=True):
             st.markdown("#### Backend Connection Settings")
+            if demo_mode:
+                st.info(
+                    "Running in **PUBLIC DEMO MODE**. Backend endpoint settings, live health checks, "
+                    "local SQLite paths, and private integrations are disabled."
+                )
             new_url = st.text_input(
                 "FastAPI Base URL (session setting)",
-                value=st.session_state.get("api_base_url", DEFAULT_API_BASE_URL),
+                value="Disabled in Public Demo Mode" if demo_mode else st.session_state.get("api_base_url", DEFAULT_API_BASE_URL),
                 key="settings_api_url_input",
+                disabled=demo_mode,
             ).strip() or DEFAULT_API_BASE_URL
 
             b1, b2 = st.columns(2)
             with b1:
-                if st.button("Apply & Test Connection", type="primary", width="stretch", key="settings_apply_url"):
+                if st.button("Apply & Test Connection", type="primary", width="stretch", key="settings_apply_url", disabled=demo_mode):
                     st.session_state["api_base_url"] = new_url
                     test_res = FactoryAPIClient(base_url=new_url).health()
                     if test_res.ok:
@@ -114,12 +137,15 @@ def render(
                     else:
                         st.error(f"Connection failed: {test_res.error}")
             with b2:
-                if st.button("Reset to Default", width="stretch", key="settings_reset_url"):
+                if st.button("Reset to Default", width="stretch", key="settings_reset_url", disabled=demo_mode):
                     st.session_state["api_base_url"] = DEFAULT_API_BASE_URL
                     st.rerun()
 
-            st.markdown(f"**SQLite Database Path (read-only):** `{snapshot.db_path}`")
-            if health_data:
+            if demo_mode:
+                st.markdown("**Data Source:** In-memory synthetic demonstration dataset (no SQLite file accessed).")
+            else:
+                st.markdown(f"**SQLite Database Path (read-only):** `{snapshot.db_path}`")
+            if (not demo_mode) and health_data:
                 with st.expander("Live GET /health JSON Response"):
                     st.json(health_data)
 

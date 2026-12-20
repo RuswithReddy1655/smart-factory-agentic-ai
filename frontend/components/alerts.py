@@ -55,17 +55,23 @@ def render_simulator_panel(
     key_prefix: str = "sim",
     title: str = "Interactive Scenario Simulator (POST /agents/run)",
     compact: bool = False,
+    demo_mode: bool = False,
 ) -> None:
     """Render live simulation controls that trigger the FastAPI multi-agent pipeline."""
     st.markdown(
         f"""
         <div class="sf-panel-title" style="margin-top:0.1rem;">
             <span>🎛️ {escape_html(title)}</span>
-            <span style="font-size:0.71rem;color:var(--sf-accent-cyan);font-weight:600;">Simulated Telemetry Only</span>
+            <span style="font-size:0.71rem;color:var(--sf-accent-cyan);font-weight:600;">{'Disabled in Public Demo Mode' if demo_mode else 'Simulated Telemetry Only'}</span>
         </div>
         """,
         unsafe_allow_html=True,
     )
+    if demo_mode:
+        st.caption(
+            "Live pipeline execution (`POST /agents/run`) is disabled in **Public Demo Mode**. "
+            "Browse the pre-loaded synthetic normal, warning, and critical examples across all pages."
+        )
 
     if compact:
         col_m, col_s, col_b = st.columns([2, 1.4, 1.35])
@@ -78,6 +84,7 @@ def render_simulator_panel(
             value=default_machine_id,
             key=f"{key_prefix}_machine_id",
             placeholder="CNC-MILL-01",
+            disabled=demo_mode,
         ).strip() or "CNC-MILL-01"
     with col_s:
         scenario = st.selectbox(
@@ -85,6 +92,7 @@ def render_simulator_panel(
             options=["normal", "warning", "critical"],
             format_func=lambda s: {"normal": "🟢 Normal", "warning": "🟡 Warning", "critical": "🔴 Critical"}[s],
             key=f"{key_prefix}_scenario",
+            disabled=demo_mode,
         )
     with col_b:
         st.markdown("<div style='height:1.68rem'></div>", unsafe_allow_html=True)
@@ -92,10 +100,11 @@ def render_simulator_panel(
             "▶ Run Pipeline",
             type="primary",
             width="stretch",
+            disabled=demo_mode,
             key=f"{key_prefix}_run_btn",
         )
 
-    if run_clicked:
+    if run_clicked and not demo_mode:
         with st.spinner(f"Running 4-agent pipeline for {machine_id} ({scenario})..."):
             result = api_client.run_agents(machine_id=machine_id, scenario=scenario)
         if not result.ok:
@@ -146,12 +155,56 @@ def render_n8n_automation_panel(
     api_client: FactoryAPIClient,
     default_machine_id: str = "CNC-MILL-01",
     key_prefix: str = "n8n_auto",
+    demo_mode: bool = False,
 ) -> None:
     """Render the n8n workflow automation control panel inside the existing dashboard.
 
     Never stores or displays webhook URLs, tokens, or credentials in frontend code.
     All triggers flow strictly through FastAPI (POST /workflow/trigger).
     """
+    if demo_mode:
+        st.markdown(
+            f"""
+            <div class="sf-panel-title" style="margin-top:0.1rem;">
+                <span>🔁 n8n Workflow Automation — Smart Factory Agentic AI Orchestration</span>
+                <span class="sf-header-actions">
+                    {render_badge("disabled", "n8n: Unavailable (Demo Mode)")}
+                    {render_badge("warning", "DEMO MODE")}
+                </span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.info(
+            "n8n workflow orchestration and Slack notifications are **unavailable in Public Demo Mode**. "
+            "No webhooks or external automation triggers are called from this public deployment."
+        )
+        c_m, c_s, c_b = st.columns([2.2, 1.5, 1.4])
+        with c_m:
+            st.text_input(
+                "Target Machine ID",
+                value=default_machine_id,
+                key=f"{key_prefix}_machine_id",
+                disabled=True,
+            )
+        with c_s:
+            st.selectbox(
+                "Automation Scenario",
+                options=["normal", "warning", "critical"],
+                key=f"{key_prefix}_scenario",
+                disabled=True,
+            )
+        with c_b:
+            st.markdown("<div style='height:1.68rem'></div>", unsafe_allow_html=True)
+            st.button(
+                "⚡ Run Automation",
+                type="primary",
+                disabled=True,
+                width="stretch",
+                key=f"{key_prefix}_trigger_btn",
+            )
+        return
+
     status_res = api_client.get_workflow_status()
     if status_res.ok and isinstance(status_res.data, dict):
         wf_state = status_res.data

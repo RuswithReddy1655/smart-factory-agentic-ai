@@ -63,13 +63,24 @@ def _agent_card(
     )
 
 
-def render(snapshot: DatabaseSnapshot, api_client: FactoryAPIClient) -> None:
+def render(
+    snapshot: DatabaseSnapshot,
+    api_client: FactoryAPIClient,
+    demo_mode: bool = False,
+) -> None:
     """Visualize the multi-agent orchestration pipeline and live execution summaries."""
+    badges = render_badge("normal", "4 Deterministic Agents Active")
+    if demo_mode:
+        badges = f'{render_badge("warning", "DEMO MODE")}{badges}'
     render_page_header(
         title="Agent Intelligence & Orchestration",
-        subtitle="Deterministic multi-agent execution flow clearly separated from advisory NVIDIA Nemotron AI insights.",
+        subtitle=(
+            "Sample four-agent pipeline results. NVIDIA Nemotron API and n8n automation are disabled in Public Demo Mode."
+            if demo_mode
+            else "Deterministic multi-agent execution flow clearly separated from advisory NVIDIA Nemotron AI insights."
+        ),
         eyebrow="MULTI-AGENT PIPELINE",
-        right_html=render_badge("normal", "4 Deterministic Agents Active"),
+        right_html=badges,
     )
 
     latest_rdg = snapshot.sensor_readings.iloc[0] if not snapshot.sensor_readings.empty else None
@@ -165,6 +176,7 @@ def render(snapshot: DatabaseSnapshot, api_client: FactoryAPIClient) -> None:
             api_client=api_client,
             default_machine_id="CNC-MILL-01",
             key_prefix="agents_n8n",
+            demo_mode=demo_mode,
         )
 
     with st.container(border=True):
@@ -173,6 +185,7 @@ def render(snapshot: DatabaseSnapshot, api_client: FactoryAPIClient) -> None:
             default_machine_id="CNC-MILL-01",
             key_prefix="agents_sim",
             title="Direct Pipeline Simulator (POST /agents/run)",
+            demo_mode=demo_mode,
         )
         if st.session_state.get("agents_sim_last_run"):
             with st.expander("View Raw JSON Response from POST /agents/run"):
@@ -187,13 +200,24 @@ def render(snapshot: DatabaseSnapshot, api_client: FactoryAPIClient) -> None:
     ai_metrics = compute_ai_insight_metrics(ai_df)
 
     avail_label = (
-        "AVAILABLE" if ai_metrics["latest_available"] else ("NO DATA" if ai_df.empty else "FALLBACK")
+        "UNAVAILABLE (DEMO)"
+        if demo_mode
+        else ("AVAILABLE" if ai_metrics["latest_available"] else ("NO DATA" if ai_df.empty else "FALLBACK"))
     )
     avail_color = (
-        COLORS["normal"]
-        if ai_metrics["latest_available"]
-        else (COLORS["text_muted"] if ai_df.empty else COLORS["warning"])
+        COLORS["warning"]
+        if demo_mode
+        else (
+            COLORS["normal"]
+            if ai_metrics["latest_available"]
+            else (COLORS["text_muted"] if ai_df.empty else COLORS["warning"])
+        )
     )
+    if demo_mode:
+        st.info(
+            "NVIDIA Nemotron live API calls are **unavailable in Public Demo Mode**. "
+            "Entries below are static synthetic sample advisory records."
+        )
     latency_display = (
         f"{ai_metrics['avg_latency_ms']:.1f} ms"
         if ai_metrics["avg_latency_ms"] is not None

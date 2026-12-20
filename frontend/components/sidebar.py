@@ -26,6 +26,7 @@ def render_sidebar(
     pending_count: int,
     last_refresh: str,
     api_url: str,
+    demo_mode: bool = False,
 ) -> str:
     """Render the enterprise navigation sidebar and return the selected page key."""
     label_to_key = {label: key for key, label in NAV_ITEMS}
@@ -50,10 +51,11 @@ def render_sidebar(
                             Smart Factory AI
                         </div>
                         <div style="font-size:0.65rem;letter-spacing:0.09em;text-transform:uppercase;color:var(--sf-accent-cyan);font-weight:700;margin-top:2px;">
-                            Operations Platform
+                            {'Public Demo Sandbox' if demo_mode else 'Operations Platform'}
                         </div>
                     </div>
                 </div>
+                {f'<div style="margin-top:0.55rem;">{render_badge("warning", "DEMO MODE • Synthetic Data")}</div>' if demo_mode else ''}
             </div>
             """,
             unsafe_allow_html=True,
@@ -81,8 +83,14 @@ def render_sidebar(
                 unsafe_allow_html=True,
             )
 
-        backend_badge = render_badge("online" if backend_online else "offline", "Online" if backend_online else "Offline")
-        db_badge = render_badge("connected" if db_connected else "unavailable", "Connected" if db_connected else "Offline")
+        if demo_mode:
+            backend_badge = render_badge("disabled", "Disabled (Demo)")
+            db_badge = render_badge("pending", "Synthetic Only")
+            endpoint_caption = "Mode: Public Demo (no backend / no DB)"
+        else:
+            backend_badge = render_badge("online" if backend_online else "offline", "Online" if backend_online else "Offline")
+            db_badge = render_badge("connected" if db_connected else "unavailable", "Connected" if db_connected else "Offline")
+            endpoint_caption = api_url
 
         st.markdown(
             f"""
@@ -93,7 +101,7 @@ def render_sidebar(
                     {backend_badge}
                 </div>
                 <div class="sf-conn-row">
-                    <span>SQLite Database</span>
+                    <span>{'Demo Dataset' if demo_mode else 'SQLite Database'}</span>
                     {db_badge}
                 </div>
                 <div class="sf-conn-row" style="margin-top:0.25rem;padding-top:0.38rem;border-top:1px solid var(--sf-border);">
@@ -101,7 +109,7 @@ def render_sidebar(
                     <span class="sf-mono" style="font-size:0.72rem;color:var(--sf-text-primary);">{escape_html(last_refresh)}</span>
                 </div>
                 <div style="font-size:0.67rem;color:var(--sf-text-muted);margin-top:0.32rem;word-break:break-all;">
-                    {escape_html(api_url)}
+                    {escape_html(endpoint_caption)}
                 </div>
             </div>
             """,

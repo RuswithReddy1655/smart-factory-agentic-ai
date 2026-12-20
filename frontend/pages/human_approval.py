@@ -340,21 +340,45 @@ def _render_reviewed_history(snapshot: DatabaseSnapshot) -> None:
     st.dataframe(display, width="stretch", hide_index=True)
 
 
-def render(snapshot: DatabaseSnapshot, api_client: FactoryAPIClient, backend_online: bool) -> None:
+def render(
+    snapshot: DatabaseSnapshot,
+    api_client: FactoryAPIClient,
+    backend_online: bool,
+    demo_mode: bool = False,
+) -> None:
     """Render pending critical actions requiring operator approval or rejection."""
     pending_df = get_pending_actions_enriched(snapshot) if snapshot.connected else pd.DataFrame()
 
+    right_badges = render_badge(
+        "critical" if not pending_df.empty else "normal",
+        f"{len(pending_df)} Pending" if not pending_df.empty else "Queue Clear",
+    )
+    if demo_mode:
+        right_badges = f'{render_badge("warning", "DEMO MODE")}{right_badges}'
+
     render_page_header(
         title="Human Approval Center",
-        subtitle="Critical actions remain blocked until n8n Wait registration completes (or standalone mode) and an operator confirms review.",
-        eyebrow="HUMAN-IN-THE-LOOP SAFETY GATE",
-        right_html=render_badge(
-            "critical" if not pending_df.empty else "normal",
-            f"{len(pending_df)} Pending" if not pending_df.empty else "Queue Clear",
+        subtitle=(
+            "Simulated pending, approved, and rejected examples. Real backend approval and rejection actions are disabled in Public Demo Mode."
+            if demo_mode
+            else "Critical actions remain blocked until n8n Wait registration completes (or standalone mode) and an operator confirms review."
         ),
+        eyebrow="HUMAN-IN-THE-LOOP SAFETY GATE",
+        right_html=right_badges,
     )
 
-    if not backend_online:
+    if demo_mode:
+        st.info(
+            "🧪 **DEMO MODE:** Real `Approve Action` / `Reject Action` API calls are **disabled**. "
+            "Use the optional session-only preview buttons below to explore the approval workflow in temporary browser memory — "
+            "no FastAPI calls, SQLite writes, or n8n/Slack triggers occur."
+        )
+        if st.button("↺ Reset Demo Approval Queue", key="btn_reset_demo_queue"):
+            from frontend.utils.demo_data import reset_session_demo_snapshot
+
+            reset_session_demo_snapshot()
+            st.rerun()
+    elif not backend_online:
         st.error(
             "⚠️ **FastAPI backend is offline.** Approval and rejection actions are disabled until "
             f"`{api_client.base_url}` is reachable. No local state changes will be made."
@@ -575,7 +599,7 @@ def render(snapshot: DatabaseSnapshot, api_client: FactoryAPIClient, backend_onl
                         "AI-generated recommendations are advisory only and do not directly control machine execution."
                     )
 
-        controls_disabled = (not backend_online) or (not can_review)
+        controls_disabled = demo_mode or (not backend_online) or (not can_review)
         b1, b2, _ = st.columns([1.25, 1.25, 2.5])
         with b1:
             if st.button(
@@ -615,6 +639,39 @@ def render(snapshot: DatabaseSnapshot, api_client: FactoryAPIClient, backend_onl
                 }
                 st.rerun()
 
+        if demo_mode:
+            from frontend.utils.demo_data import preview_demo_decision
+
+            dp1, dp2, _ = st.columns([1.45, 1.45, 2.1])
+            with dp1:
+                if st.button(
+                    "🧪 Preview Demo Approve (Session Only)",
+                    disabled=not can_review,
+                    width="stretch",
+                    key=f"btn_demo_approve_{action_id}",
+                ):
+                    preview_demo_decision(
+                        action_id=action_id,
+                        decision="approve",
+                        reviewer=reviewer,
+                        note=note,
+                    )
+                    st.rerun()
+            with dp2:
+                if st.button(
+                    "🧪 Preview Demo Reject (Session Only)",
+                    disabled=not can_review,
+                    width="stretch",
+                    key=f"btn_demo_reject_{action_id}",
+                ):
+                    preview_demo_decision(
+                        action_id=action_id,
+                        decision="reject",
+                        reviewer=reviewer,
+                        note=note,
+                    )
+                    st.rerun()
+
         st.markdown("<div style='height:0.5rem'></div>", unsafe_allow_html=True)
 
     _render_reviewed_history(snapshot)
@@ -622,7 +679,7 @@ def render(snapshot: DatabaseSnapshot, api_client: FactoryAPIClient, backend_onl
     if active_confirm and active_confirm.get("action_id") not in ready_ids:
         _clear_dialog_state()
         active_confirm = None
-    if active_confirm and active_confirm.get("action_id") in ready_ids:
+    if (not demo_mode) and active_confirm and active_confirm.get("action_id") in ready_ids:
         _open_confirmation_dialog(
             ctx=active_confirm,
             api_client=api_client,

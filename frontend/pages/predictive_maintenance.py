@@ -149,12 +149,17 @@ def _render_ai_advisory_section(snapshot: DatabaseSnapshot, selected_machine: st
         st.warning(f"AI insight unavailable (`{ai_status}`): {err_msg}  \n{ADVISORY_DISCLAIMER}")
 
 
-def render(snapshot: DatabaseSnapshot) -> None:
+def render(snapshot: DatabaseSnapshot, demo_mode: bool = False) -> None:
     """Display transparent rule-based risk assessments from PredictiveAgent."""
     render_page_header(
         title="Predictive Maintenance",
-        subtitle="Authoritative failure risk scores (0–100) from backend/agents/predictive_agent.py with advisory NVIDIA Nemotron insights.",
+        subtitle=(
+            "Sample rule-based failure risk assessments and synthetic advisory examples (no live NVIDIA API calls)."
+            if demo_mode
+            else "Authoritative failure risk scores (0–100) from backend/agents/predictive_agent.py with advisory NVIDIA Nemotron insights."
+        ),
         eyebrow="RISK INTELLIGENCE",
+        right_html=render_badge("warning", "DEMO MODE") if demo_mode else "",
     )
 
     if not snapshot.connected:
