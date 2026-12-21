@@ -1,4 +1,4 @@
-"""Sidebar navigation, brand header, theme toggle, and live connection diagnostics."""
+"""Compact, responsive sidebar navigation, theme toggle, and live system status."""
 
 from __future__ import annotations
 
@@ -8,15 +8,23 @@ from frontend.components.theme import get_active_theme
 from frontend.utils.formatting import COLORS, escape_html, render_badge
 
 NAV_ITEMS = [
-    ("overview", "📊  Overview"),
-    ("monitoring", "📈  Machine Monitoring"),
-    ("predictive", "🧠  Predictive Maintenance"),
-    ("agents", "🤖  Agent Intelligence"),
-    ("approval", "🛡️  Human Approval"),
-    ("history", "📜  Execution History"),
-    ("twin", "🏭  Digital Twin"),
-    ("settings", "⚙️  System Settings"),
+    ("overview", "📊 Overview"),
+    ("monitoring", "📈 Machine Monitoring"),
+    ("predictive", "🧠 Predictive Maintenance"),
+    ("agents", "🤖 Agent Intelligence"),
+    ("approval", "🛡️ Human Approval"),
+    ("history", "📜 Execution History"),
+    ("twin", "🏭 Digital Twin"),
+    ("settings", "⚙️ System Settings"),
 ]
+
+
+def _render_compact_badge(status: str, label: str) -> str:
+    """Render a compact status pill optimized for narrow sidebar rows."""
+    return render_badge(status, label).replace(
+        'class="sf-badge"',
+        'class="sf-badge sf-badge-compact"',
+    )
 
 
 def render_sidebar(
@@ -28,40 +36,43 @@ def render_sidebar(
     api_url: str,
     demo_mode: bool = False,
 ) -> str:
-    """Render the enterprise navigation sidebar and return the selected page key."""
+    """Render the responsive navigation sidebar/drawer and return the selected page key."""
     label_to_key = {label: key for key, label in NAV_ITEMS}
     labels = [label for _, label in NAV_ITEMS]
 
+    # Migrate any previously stored double-spaced nav label cleanly
+    if "selected_nav_label" in st.session_state and st.session_state["selected_nav_label"] not in label_to_key:
+        st.session_state["selected_nav_label"] = labels[0]
     if "selected_nav_label" not in st.session_state:
         st.session_state["selected_nav_label"] = labels[0]
     if "ui_theme" not in st.session_state:
         st.session_state["ui_theme"] = "dark"
 
     with st.sidebar:
+        demo_pill = (
+            f'<div class="sf-sb-demo-pill">{_render_compact_badge("warning", "DEMO MODE • Synthetic")}</div>'
+            if demo_mode
+            else ""
+        )
         st.markdown(
             f"""
-            <div style="padding:0.2rem 0.1rem 0.85rem 0.1rem;border-bottom:1px solid var(--sf-border);margin-bottom:0.75rem;">
-                <div style="display:flex;align-items:center;gap:0.65rem;">
-                    <div style="width:34px;height:34px;border-radius:9px;background:{COLORS['accent_blue']};
-                        display:flex;align-items:center;justify-content:center;font-size:1.05rem;color:#fff;flex-shrink:0;">
-                        ⚡
-                    </div>
-                    <div style="min-width:0;">
-                        <div style="font-size:0.94rem;font-weight:700;color:var(--sf-text-primary);line-height:1.15;">
-                            Smart Factory AI
-                        </div>
-                        <div style="font-size:0.65rem;letter-spacing:0.09em;text-transform:uppercase;color:var(--sf-accent-cyan);font-weight:700;margin-top:2px;">
+            <div class="sf-sb-brand">
+                <div class="sf-sb-brand-row">
+                    <div class="sf-sb-logo" style="background:{COLORS['accent_blue']};">⚡</div>
+                    <div class="sf-sb-brand-text">
+                        <div class="sf-sb-title">Smart Factory AI</div>
+                        <div class="sf-sb-subtitle">
                             {'Public Demo Sandbox' if demo_mode else 'Operations Platform'}
                         </div>
                     </div>
                 </div>
-                {f'<div style="margin-top:0.55rem;">{render_badge("warning", "DEMO MODE • Synthetic Data")}</div>' if demo_mode else ''}
+                {demo_pill}
             </div>
             """,
             unsafe_allow_html=True,
         )
 
-        st.markdown('<div class="sf-section-label">Workspace</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sf-sb-section">Workspace</div>', unsafe_allow_html=True)
 
         selected_label = st.radio(
             label="Navigation",
@@ -73,42 +84,54 @@ def render_sidebar(
         if pending_count > 0:
             st.markdown(
                 f"""
-                <div style="margin-top:0.65rem;padding:0.5rem 0.72rem;border-radius:9px;
-                    background:rgba(239,68,68,0.10);border:1px solid rgba(239,68,68,0.38);
-                    font-size:0.77rem;color:var(--sf-text-primary);display:flex;justify-content:space-between;align-items:center;">
+                <div class="sf-sb-alert">
                     <span>Pending Approvals</span>
-                    <span class="sf-mono" style="font-weight:700;color:{COLORS['critical']};">{pending_count}</span>
+                    <span class="sf-mono sf-sb-alert-count" style="color:{COLORS['critical']};">{pending_count}</span>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
 
         if demo_mode:
-            backend_badge = render_badge("disabled", "Disabled (Demo)")
-            db_badge = render_badge("pending", "Synthetic Only")
-            endpoint_caption = "Mode: Public Demo (no backend / no DB)"
+            backend_badge = _render_compact_badge("disabled", "Disabled in Public Demo")
+            db_badge = _render_compact_badge("pending", "Synthetic Demo Data")
+            n8n_slack_row = (
+                f'<div class="sf-conn-row">'
+                f'<span class="sf-conn-label">n8n / Slack</span>'
+                f'{_render_compact_badge("disabled", "Disabled in Public Demo")}'
+                f'</div>'
+            )
+            endpoint_caption = "Demo Mode Active • No external APIs"
         else:
-            backend_badge = render_badge("online" if backend_online else "offline", "Online" if backend_online else "Offline")
-            db_badge = render_badge("connected" if db_connected else "unavailable", "Connected" if db_connected else "Offline")
+            backend_badge = _render_compact_badge(
+                "online" if backend_online else "offline",
+                "Online" if backend_online else "Offline",
+            )
+            db_badge = _render_compact_badge(
+                "connected" if db_connected else "unavailable",
+                "Connected" if db_connected else "Offline",
+            )
+            n8n_slack_row = ""
             endpoint_caption = api_url
 
         st.markdown(
             f"""
             <div class="sf-conn-box">
-                <div class="sf-section-label" style="margin-top:0;margin-bottom:0.35rem;">System Status</div>
+                <div class="sf-sb-section" style="margin:0 0 0.22rem 0;">{'System Status • Demo Mode Active' if demo_mode else 'System Status'}</div>
                 <div class="sf-conn-row">
-                    <span>FastAPI Backend</span>
+                    <span class="sf-conn-label">FastAPI</span>
                     {backend_badge}
                 </div>
                 <div class="sf-conn-row">
-                    <span>{'Demo Dataset' if demo_mode else 'SQLite Database'}</span>
+                    <span class="sf-conn-label">SQLite</span>
                     {db_badge}
                 </div>
-                <div class="sf-conn-row" style="margin-top:0.25rem;padding-top:0.38rem;border-top:1px solid var(--sf-border);">
-                    <span>Last Refresh</span>
-                    <span class="sf-mono" style="font-size:0.72rem;color:var(--sf-text-primary);">{escape_html(last_refresh)}</span>
+                {n8n_slack_row}
+                <div class="sf-conn-row sf-conn-divider">
+                    <span class="sf-conn-label">Last Refresh</span>
+                    <span class="sf-mono sf-conn-time">{escape_html(last_refresh)}</span>
                 </div>
-                <div style="font-size:0.67rem;color:var(--sf-text-muted);margin-top:0.32rem;word-break:break-all;">
+                <div class="sf-conn-url" title="{escape_html(endpoint_caption)}">
                     {escape_html(endpoint_caption)}
                 </div>
             </div>
@@ -116,8 +139,7 @@ def render_sidebar(
             unsafe_allow_html=True,
         )
 
-        st.markdown("<div style='height:0.5rem'></div>", unsafe_allow_html=True)
-        c_ref, c_thm = st.columns([1.35, 1.0])
+        c_ref, c_thm = st.columns([1.15, 1.0], gap="small")
         with c_ref:
             if st.button("🔄 Refresh", width="stretch", key="sidebar_refresh_btn"):
                 st.rerun()
@@ -129,11 +151,11 @@ def render_sidebar(
 
         st.markdown(
             """
-            <div style="margin-top:0.75rem;padding:0.55rem 0.72rem;border-radius:9px;
-                background:var(--sf-bg-surface);border:1px solid var(--sf-border);
-                font-size:0.7rem;color:var(--sf-text-muted);line-height:1.4;">
-                <strong style="color:var(--sf-accent-cyan);">Simulation Safety Mode</strong><br>
-                All machine actions are simulated. Critical decisions require explicit human approval.
+            <div class="sf-safety-box">
+                <div class="sf-safety-title">Simulation Safety Mode</div>
+                <div class="sf-safety-text">
+                    All machine actions are simulated. Critical decisions require explicit human approval.
+                </div>
             </div>
             """,
             unsafe_allow_html=True,

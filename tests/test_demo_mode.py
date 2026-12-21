@@ -70,10 +70,14 @@ class TestPublicDemoModeIsolation(unittest.TestCase):
             at.run()
             self.assertFalse(at.exception)
 
-            # Sidebar shows clear DEMO MODE badge
+            # Sidebar shows clear DEMO MODE badge & zero localhost URLs
             sidebar_md = " ".join(m.value for m in at.sidebar.markdown)
             self.assertIn("DEMO MODE", sidebar_md)
-            self.assertNotIn("http://127.0.0.1:8000", sidebar_md)
+            self.assertIn("Demo Mode Active", sidebar_md)
+            self.assertIn("Disabled in Public Demo", sidebar_md)
+            self.assertIn("Synthetic Demo Data", sidebar_md)
+            self.assertNotIn("127.0.0.1:8000", sidebar_md)
+            self.assertNotIn("localhost", sidebar_md.lower())
 
             options = list(at.sidebar.radio[0].options)
             self.assertEqual(len(options), 8)
@@ -82,7 +86,14 @@ class TestPublicDemoModeIsolation(unittest.TestCase):
                 at.sidebar.radio[0].set_value(opt).run()
                 self.assertFalse(at.exception, f"Demo mode exception on {opt}: {at.exception}")
                 all_md = " ".join(m.value for m in at.markdown)
+                all_err = " ".join(e.value for e in at.error)
+                all_warn = " ".join(w.value for w in at.warning)
                 self.assertIn("DEMO MODE", all_md, f"Missing DEMO MODE header on {opt}")
+                self.assertNotIn("FastAPI backend is offline", all_err, f"Misleading offline error on {opt}")
+                self.assertNotIn("FastAPI backend is offline", all_warn, f"Misleading offline warning on {opt}")
+                self.assertNotIn("127.0.0.1:8000", all_md, f"Localhost URL leaked on {opt}")
+                self.assertNotIn("127.0.0.1:8000", all_err, f"Localhost URL leaked in error on {opt}")
+                self.assertNotIn("n8n Unreachable", all_md, f"Misleading n8n Unreachable badge on {opt}")
 
                 if "Overview" in opt:
                     btn = next(b for b in at.button if b.key == "overview_sim_run_btn")
@@ -124,8 +135,12 @@ class TestPublicDemoModeIsolation(unittest.TestCase):
                     self.assertTrue(next(b for b in at.button if b.key == "settings_apply_url").disabled)
                     self.assertTrue(next(b for b in at.button if b.key == "settings_reset_url").disabled)
                     self.assertIn("DEMO (DISABLED)", all_md)
-                    self.assertIn("DISABLED", all_md)
+                    self.assertIn("SYNTHETIC DEMO", all_md)
+                    self.assertIn("Disabled in Public Demo", all_md)
+                    self.assertIn("Synthetic Demo Data", all_md)
                     self.assertNotIn("smart_factory.db", all_md)
+                    for df_el in at.dataframe:
+                        self.assertNotIn("127.0.0.1:8000", df_el.value.to_string())
 
     def test_private_local_mode_remains_default_when_demo_flag_unset(self) -> None:
         cleaned_env = {

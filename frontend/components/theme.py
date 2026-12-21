@@ -111,43 +111,214 @@ def inject_theme() -> None:
             border-bottom: 1px solid var(--sf-border);
         }}
 
-        /* Sidebar */
+        /* Sidebar shell */
         section[data-testid="stSidebar"] {{
             background-color: var(--sf-bg-sidebar);
             border-right: 1px solid var(--sf-border);
+            transition: width 0.2s ease, transform 0.2s ease;
         }}
         section[data-testid="stSidebar"] > div:first-child {{
-            padding-top: 1rem;
+            padding: 0.7rem 0.72rem 0.85rem 0.72rem;
+        }}
+        section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
+            padding-top: 0.55rem;
+            padding-bottom: 0.75rem;
+        }}
+        section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {{
+            gap: 0.38rem !important;
+        }}
+        section[data-testid="stSidebar"] [data-testid="stElementContainer"] {{
+            margin-bottom: 0 !important;
         }}
 
-        /* Clean sidebar navigation */
+        /* Sidebar header / collapse controls */
+        button[data-testid="stSidebarCollapseButton"],
+        button[data-testid="stExpandSidebarButton"],
+        [data-testid="stSidebarCollapsedControl"] button {{
+            border-radius: 8px !important;
+            border: 1px solid var(--sf-border) !important;
+            background-color: var(--sf-bg-surface) !important;
+            color: var(--sf-text-primary) !important;
+            min-width: 2rem !important;
+            min-height: 2rem !important;
+            transition: border-color 0.14s ease, background-color 0.14s ease;
+        }}
+        button[data-testid="stSidebarCollapseButton"]:hover,
+        button[data-testid="stExpandSidebarButton"]:hover,
+        [data-testid="stSidebarCollapsedControl"] button:hover {{
+            border-color: var(--sf-accent-cyan) !important;
+            background-color: var(--sf-bg-surface-hover) !important;
+        }}
+
+        /* Sidebar brand */
+        .sf-sb-brand {{
+            padding: 0.1rem 0.05rem 0.55rem 0.05rem;
+            border-bottom: 1px solid var(--sf-border);
+            margin-bottom: 0.1rem;
+        }}
+        .sf-sb-brand-row {{
+            display: flex;
+            align-items: center;
+            gap: 0.52rem;
+        }}
+        .sf-sb-logo {{
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.92rem;
+            color: #ffffff;
+            flex-shrink: 0;
+        }}
+        .sf-sb-brand-text {{
+            min-width: 0;
+        }}
+        .sf-sb-title {{
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--sf-text-primary);
+            line-height: 1.15;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }}
+        .sf-sb-subtitle {{
+            font-size: 0.62rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--sf-accent-cyan);
+            font-weight: 700;
+            margin-top: 1px;
+            line-height: 1.15;
+        }}
+        .sf-sb-demo-pill {{
+            margin-top: 0.38rem;
+        }}
+        .sf-sb-section {{
+            font-size: 0.63rem;
+            text-transform: uppercase;
+            letter-spacing: 0.09em;
+            color: var(--sf-text-muted);
+            font-weight: 700;
+            padding: 0.12rem 0.15rem 0 0.15rem;
+            line-height: 1.2;
+        }}
+
+        /* Compact, consistent sidebar radio navigation */
         section[data-testid="stSidebar"] div[role="radiogroup"] {{
-            gap: 0.22rem;
+            gap: 0.16rem !important;
+            display: flex !important;
+            flex-direction: column !important;
         }}
         section[data-testid="stSidebar"] div[role="radiogroup"] label {{
+            display: flex !important;
+            align-items: center !important;
             background: transparent;
             border: 1px solid transparent;
-            border-radius: 9px;
-            padding: 0.48rem 0.72rem;
-            transition: background-color 0.14s ease, border-color 0.14s ease;
-            color: var(--sf-text-secondary);
+            border-radius: 8px;
+            padding: 0.34rem 0.6rem !important;
+            min-height: 34px !important;
+            margin: 0 !important;
             width: 100%;
             cursor: pointer;
+            transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+        }}
+        section[data-testid="stSidebar"] div[role="radiogroup"] label p {{
+            font-size: 0.81rem !important;
+            line-height: 1.25 !important;
+            margin: 0 !important;
+            color: var(--sf-text-secondary) !important;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }}
         section[data-testid="stSidebar"] div[role="radiogroup"] label:hover {{
             background: var(--sf-bg-surface-hover);
             border-color: var(--sf-border);
-            color: var(--sf-text-primary);
         }}
-        section[data-testid="stSidebar"] div[role="radiogroup"] label[data-checked="true"],
+        section[data-testid="stSidebar"] div[role="radiogroup"] label:hover p {{
+            color: var(--sf-text-primary) !important;
+        }}
+        section[data-testid="stSidebar"] div[role="radiogroup"] label:focus-within {{
+            outline: 2px solid var(--sf-accent-cyan);
+            outline-offset: 1px;
+        }}
         section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {{
             background: {nav_active_bg};
-            border: 1px solid {nav_active_border};
-            color: var(--sf-text-primary);
-            font-weight: 600;
+            border-color: {nav_active_border};
+            box-shadow: inset 3px 0 0 var(--sf-accent-cyan);
         }}
+        section[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) p {{
+            color: var(--sf-text-primary) !important;
+            font-weight: 600 !important;
+        }}
+        /* Hide native radio dot circle completely */
         section[data-testid="stSidebar"] div[role="radiogroup"] label > div:first-child {{
-            display: none;
+            display: none !important;
+        }}
+
+        /* Compact pending approvals indicator */
+        .sf-sb-alert {{
+            padding: 0.36rem 0.62rem;
+            border-radius: 8px;
+            background: rgba(239, 68, 68, 0.10);
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            font-size: 0.74rem;
+            color: var(--sf-text-primary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            line-height: 1.2;
+        }}
+        .sf-sb-alert-count {{
+            font-weight: 700;
+            font-size: 0.76rem;
+        }}
+
+        /* Keep sidebar Refresh / Theme buttons compact & side-by-side even on mobile */
+        section[data-testid="stSidebar"] div[data-testid="stHorizontalBlock"] {{
+            flex-wrap: nowrap !important;
+            gap: 0.4rem !important;
+        }}
+        section[data-testid="stSidebar"] div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {{
+            min-width: 0 !important;
+            flex: 1 1 0 !important;
+        }}
+        section[data-testid="stSidebar"] .stButton > button {{
+            min-height: 2rem !important;
+            height: 2rem !important;
+            padding: 0.18rem 0.4rem !important;
+            font-size: 0.74rem !important;
+            border-radius: 7px !important;
+            white-space: nowrap !important;
+        }}
+        section[data-testid="stSidebar"] .stButton > button p {{
+            font-size: 0.74rem !important;
+            line-height: 1.1 !important;
+            margin: 0 !important;
+        }}
+
+        /* Compact safety notice */
+        .sf-safety-box {{
+            padding: 0.48rem 0.62rem;
+            border-radius: 8px;
+            background-color: var(--sf-bg-surface);
+            border: 1px solid var(--sf-border);
+            border-left: 2.5px solid var(--sf-accent-cyan);
+        }}
+        .sf-safety-title {{
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: var(--sf-accent-cyan);
+            line-height: 1.25;
+            margin-bottom: 0.12rem;
+        }}
+        .sf-safety-text {{
+            font-size: 0.67rem;
+            color: var(--sf-text-muted);
+            line-height: 1.32;
         }}
 
         /* Typography hierarchy */
@@ -249,6 +420,16 @@ def inject_theme() -> None:
             border: 1px solid transparent;
             white-space: nowrap;
             line-height: 1.45;
+        }}
+        .sf-badge-compact {{
+            padding: 1px 7px;
+            font-size: 0.65rem;
+            gap: 4px;
+            line-height: 1.35;
+        }}
+        .sf-badge-compact .sf-badge-dot {{
+            width: 5px;
+            height: 5px;
         }}
         .sf-badge-dot {{
             width: 6px;
@@ -421,22 +602,47 @@ def inject_theme() -> None:
             margin-bottom: 0.2rem;
         }}
 
-        /* Sidebar connection panel */
+        /* Compact sidebar connection panel */
         .sf-conn-box {{
             background-color: var(--sf-bg-surface);
             border: 1px solid var(--sf-border);
-            border-radius: 10px;
-            padding: 0.72rem 0.82rem;
-            margin-top: 0.55rem;
+            border-radius: 9px;
+            padding: 0.52rem 0.64rem;
+            overflow: hidden;
         }}
         .sf-conn-row {{
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 0.5rem;
-            padding: 0.24rem 0;
-            font-size: 0.77rem;
+            gap: 0.4rem;
+            padding: 0.16rem 0;
+            font-size: 0.73rem;
             color: var(--sf-text-secondary);
+            line-height: 1.25;
+        }}
+        .sf-conn-label {{
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }}
+        .sf-conn-divider {{
+            margin-top: 0.18rem;
+            padding-top: 0.28rem;
+            border-top: 1px solid var(--sf-border);
+        }}
+        .sf-conn-time {{
+            font-size: 0.69rem;
+            color: var(--sf-text-primary);
+            white-space: nowrap;
+        }}
+        .sf-conn-url {{
+            font-size: 0.64rem;
+            color: var(--sf-text-muted);
+            margin-top: 0.18rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }}
 
         /* Buttons */
@@ -506,11 +712,23 @@ def inject_theme() -> None:
             margin: 0.25rem 0 0.55rem 0;
         }}
 
-        /* Tablet responsiveness (<= 1100px) */
-        @media (max-width: 1100px) {{
+        /* Desktop (1024px+): crisp fixed-proportion collapsible sidebar */
+        @media (min-width: 1024px) {{
+            section[data-testid="stSidebar"][aria-expanded="true"] {{
+                min-width: 248px !important;
+                max-width: 272px !important;
+            }}
+        }}
+
+        /* Tablet responsiveness (768px–1023px) */
+        @media (max-width: 1023px) {{
             .block-container {{
-                padding-left: 1.15rem;
-                padding-right: 1.15rem;
+                padding-left: 1.1rem;
+                padding-right: 1.1rem;
+            }}
+            section[data-testid="stSidebar"][aria-expanded="true"] {{
+                min-width: 232px !important;
+                max-width: 256px !important;
             }}
             .sf-pipeline-wrap {{
                 grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -526,19 +744,43 @@ def inject_theme() -> None:
             }}
         }}
 
-        /* Mobile responsiveness (<= 768px) */
-        @media (max-width: 768px) {{
+        /* Mobile responsiveness (320px–767px): compact slide-out drawer */
+        @media (max-width: 767px) {{
             .block-container {{
-                padding-top: 0.9rem;
-                padding-left: 0.8rem;
-                padding-right: 0.8rem;
-                padding-bottom: 2rem;
+                padding-top: 0.85rem;
+                padding-left: 0.75rem;
+                padding-right: 0.75rem;
+                padding-bottom: 1.75rem;
+                max-width: 100vw !important;
+                overflow-x: hidden;
+            }}
+            section[data-testid="stSidebar"] {{
+                width: min(82vw, 286px) !important;
+                min-width: min(82vw, 260px) !important;
+                max-width: 286px !important;
+                box-shadow: 10px 0 32px rgba(0, 0, 0, 0.42);
+                z-index: 999999 !important;
+            }}
+            section[data-testid="stSidebar"][aria-expanded="false"] {{
+                box-shadow: none !important;
+                width: 0 !important;
+                min-width: 0 !important;
+            }}
+            section[data-testid="stSidebar"] > div:first-child {{
+                padding: 0.55rem 0.62rem 0.7rem 0.62rem;
+            }}
+            section[data-testid="stSidebar"] div[role="radiogroup"] label {{
+                min-height: 36px !important;
+                padding: 0.34rem 0.55rem !important;
+            }}
+            section[data-testid="stSidebar"] div[role="radiogroup"] label p {{
+                font-size: 0.8rem !important;
             }}
             .sf-page-title {{
-                font-size: 1.24rem;
+                font-size: 1.2rem;
             }}
             .sf-page-subtitle {{
-                font-size: 0.8rem;
+                font-size: 0.79rem;
             }}
             .sf-pipeline-wrap {{
                 grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -549,22 +791,22 @@ def inject_theme() -> None:
                 grid-template-columns: 1fr;
             }}
             .sf-kpi-card {{
-                min-height: 92px;
-                padding: 0.75rem 0.85rem;
+                min-height: 88px;
+                padding: 0.72rem 0.82rem;
             }}
             .sf-kpi-value {{
-                font-size: 1.3rem;
+                font-size: 1.26rem;
             }}
             .sf-panel {{
-                padding: 0.82rem 0.9rem;
+                padding: 0.8rem 0.88rem;
             }}
-            div[data-testid="stHorizontalBlock"] {{
+            section[data-testid="stMain"] div[data-testid="stHorizontalBlock"] {{
                 flex-wrap: wrap !important;
-                gap: 0.55rem !important;
+                gap: 0.5rem !important;
             }}
-            div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {{
-                min-width: min(100%, 260px) !important;
-                flex: 1 1 260px !important;
+            section[data-testid="stMain"] div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {{
+                min-width: min(100%, 240px) !important;
+                flex: 1 1 240px !important;
             }}
             div[role="dialog"] {{
                 width: 94vw !important;
@@ -576,7 +818,7 @@ def inject_theme() -> None:
             .sf-pipeline-wrap {{
                 grid-template-columns: 1fr;
             }}
-            div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {{
+            section[data-testid="stMain"] div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {{
                 min-width: 100% !important;
                 flex: 1 1 100% !important;
             }}

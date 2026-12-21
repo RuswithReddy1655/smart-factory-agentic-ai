@@ -23,9 +23,13 @@ def render(
     health_data: dict | None,
     backend_online: bool,
     raw_snapshot: DatabaseSnapshot | None = None,
-    demo_mode: bool = False,
+    demo_mode: bool | None = None,
 ) -> None:
     """Render live backend/database/AI/n8n/Slack diagnostics without exposing any secrets."""
+    if demo_mode is None:
+        from frontend.utils.demo_data import is_demo_mode
+
+        demo_mode = is_demo_mode()
     right_badges = render_badge("normal", "Secrets Redacted")
     if demo_mode:
         right_badges = f'{render_badge("warning", "DEMO MODE")}{right_badges}'
@@ -72,30 +76,30 @@ def render(
         render_kpi_card(
             "FastAPI Backend",
             "DEMO (DISABLED)" if demo_mode else ("ONLINE" if backend_online else "OFFLINE"),
-            "No backend calls in demo" if demo_mode else (health_data.get("version", APP_VERSION) if health_data else api_client.base_url),
+            "Disabled in Public Demo" if demo_mode else (health_data.get("version", APP_VERSION) if health_data else api_client.base_url),
             COLORS["warning"] if demo_mode else (COLORS["normal"] if backend_online else COLORS["critical"]),
             "🔌",
         )
     with k2:
         render_kpi_card(
             "SQLite Database",
-            "DISABLED" if demo_mode else ("CONNECTED" if snapshot.connected else "ERROR"),
-            "In-memory synthetic dataset" if demo_mode else (f"{len(physical.tables_found)} tables (read-only)" if physical.connected else "Unavailable"),
-            COLORS["warning"] if demo_mode else (COLORS["normal"] if snapshot.connected else COLORS["critical"]),
+            "SYNTHETIC DEMO" if demo_mode else ("CONNECTED" if snapshot.connected else "ERROR"),
+            "Synthetic Demo Data" if demo_mode else (f"{len(physical.tables_found)} tables (read-only)" if physical.connected else "Unavailable"),
+            COLORS["accent_cyan"] if demo_mode else (COLORS["normal"] if snapshot.connected else COLORS["critical"]),
             "🗄️",
         )
     with k3:
         render_kpi_card(
             "NVIDIA AI",
-            nvidia_state,
+            "DEMO (DISABLED)" if demo_mode else nvidia_state,
             "Disabled in Public Demo" if demo_mode else f"{ai_metrics.get('successful_count', 0)} success / {ai_metrics.get('failed_count', 0)} fail",
-            nvidia_color,
+            COLORS["warning"] if demo_mode else nvidia_color,
             "✨",
         )
     with k4:
         render_kpi_card(
             "n8n Workflow",
-            "DISABLED" if demo_mode else ("ONLINE" if n8n_reachable else ("OFFLINE" if backend_online else "UNKNOWN")),
+            "DEMO (DISABLED)" if demo_mode else ("ONLINE" if n8n_reachable else ("OFFLINE" if backend_online else "UNKNOWN")),
             "Disabled in Public Demo" if demo_mode else f"Webhook cfg: {'Yes' if webhook_configured else 'No'} • Waits: {pending_waits}",
             COLORS["warning"] if demo_mode else (COLORS["normal"] if n8n_reachable else COLORS["warning"]),
             "🔁",
@@ -103,9 +107,9 @@ def render(
     with k5:
         render_kpi_card(
             "Slack Alerts",
-            "DISABLED" if demo_mode else "EXTERNAL",
+            "DEMO (DISABLED)" if demo_mode else "EXTERNAL",
             "Disabled in Public Demo" if demo_mode else "Managed in n8n (not polled)",
-            COLORS["text_muted"],
+            COLORS["warning"] if demo_mode else COLORS["text_muted"],
             "💬",
         )
 
@@ -129,7 +133,7 @@ def render(
 
             b1, b2 = st.columns(2)
             with b1:
-                if st.button("Apply & Test Connection", type="primary", width="stretch", key="settings_apply_url", disabled=demo_mode):
+                if st.button("Apply & Test Connection", type="primary", width="stretch", key="settings_apply_url", disabled=demo_mode) and not demo_mode:
                     st.session_state["api_base_url"] = new_url
                     test_res = FactoryAPIClient(base_url=new_url).health()
                     if test_res.ok:
@@ -137,7 +141,7 @@ def render(
                     else:
                         st.error(f"Connection failed: {test_res.error}")
             with b2:
-                if st.button("Reset to Default", width="stretch", key="settings_reset_url", disabled=demo_mode):
+                if st.button("Reset to Default", width="stretch", key="settings_reset_url", disabled=demo_mode) and not demo_mode:
                     st.session_state["api_base_url"] = DEFAULT_API_BASE_URL
                     st.rerun()
 
@@ -150,18 +154,23 @@ def render(
                     st.json(health_data)
 
         # Safe workflow metadata (zero URLs or tokens)
+        wf_panel_badge = (
+            render_badge("disabled", "Disabled in Public Demo")
+            if demo_mode
+            else render_badge("online" if n8n_reachable else "offline", "n8n Online" if n8n_reachable else "n8n Unreachable")
+        )
         st.markdown(
             f"""
             <div class="sf-panel">
                 <div class="sf-panel-title">
                     <span>Workflow &amp; Integration Flags (Redacted View)</span>
-                    {render_badge("online" if n8n_reachable else "offline", "n8n Online" if n8n_reachable else "n8n Unreachable")}
+                    {wf_panel_badge}
                 </div>
                 <div class="sf-meta-grid-2">
-                    <div><div class="sf-meta-label">n8n Webhook Configured</div><div class="sf-meta-value">{'Yes (server .env)' if webhook_configured else 'No'}</div></div>
-                    <div><div class="sf-meta-label">Pending n8n Wait Nodes</div><div class="sf-meta-value sf-mono">{pending_waits}</div></div>
-                    <div><div class="sf-meta-label">Total DB Rows</div><div class="sf-meta-value sf-mono">{sum(physical.table_counts.values()) if physical.connected else 0} ({snapshot.total_excluded_records} excluded)</div></div>
-                    <div><div class="sf-meta-label">Slack Integration</div><div class="sf-meta-value">External n8n node (not directly monitored)</div></div>
+                    <div><div class="sf-meta-label">n8n Webhook Configured</div><div class="sf-meta-value">{'Disabled in Public Demo' if demo_mode else ('Yes (server .env)' if webhook_configured else 'No')}</div></div>
+                    <div><div class="sf-meta-label">Pending n8n Wait Nodes</div><div class="sf-meta-value sf-mono">{'—' if demo_mode else pending_waits}</div></div>
+                    <div><div class="sf-meta-label">Total DB Rows</div><div class="sf-meta-value sf-mono">{sum(physical.table_counts.values()) if physical.connected else 0}{' (synthetic)' if demo_mode else f' ({snapshot.total_excluded_records} excluded)'}</div></div>
+                    <div><div class="sf-meta-label">Slack Integration</div><div class="sf-meta-value">{'Disabled in Public Demo' if demo_mode else 'External n8n node (not directly monitored)'}</div></div>
                 </div>
             </div>
             """,
@@ -220,14 +229,32 @@ def render(
     st.markdown("#### Architecture & Integration Status")
     matrix_df = pd.DataFrame(
         [
-            {"Component": "FastAPI REST Backend", "Status": "Implemented & Active", "Cost": "Free / OSS", "Notes": "11 endpoints on 127.0.0.1:8000 (incl. /ai-insights & /workflow/*)"},
-            {"Component": "SQLite Persistence", "Status": "Implemented & Active", "Cost": "Free / Built-in", "Notes": "8 tables incl. ai_insights & workflow_approvals in smart_factory.db"},
-            {"Component": "4 Factory Python Agents", "Status": "Implemented & Active", "Cost": "Free / OSS", "Notes": "Monitoring, Predictive, Decision, Orchestration"},
-            {"Component": "n8n Community Approval Flow", "Status": "Implemented (Docker)", "Cost": "Free / OSS", "Notes": "Wait registration + human approval callback sync"},
-            {"Component": "Slack Notifications", "Status": "External (n8n)", "Cost": "External", "Notes": "Not integrated directly in FastAPI/Streamlit codebase; status not polled"},
-            {"Component": "Streamlit Control Room UI", "Status": "Implemented & Active", "Cost": "Free / OSS", "Notes": "8 responsive pages, dark/light theme, Plotly visuals"},
-            {"Component": "2D Schematic Digital Twin", "Status": "Implemented (Simulated)", "Cost": "Free / OSS", "Notes": "2D factory floor map + CNC schematic synced to SQLite"},
-            {"Component": "NVIDIA Nemotron Advisory", "Status": "Implemented & Active (Advisory)", "Cost": "NVIDIA Build API", "Notes": "nvidia/nemotron-3.5-super-vl-120b-a12b; never overrides rules"},
+            {
+                "Component": "FastAPI REST Backend",
+                "Status": "Disabled in Public Demo" if demo_mode else "Implemented & Active",
+                "Cost": "Free / OSS",
+                "Notes": (
+                    "Local-only backend disabled on public demo deployment"
+                    if demo_mode
+                    else "11 endpoints on 127.0.0.1:8000 (incl. /ai-insights & /workflow/*)"
+                ),
+            },
+            {
+                "Component": "SQLite Persistence",
+                "Status": "Synthetic Demo Data" if demo_mode else "Implemented & Active",
+                "Cost": "Free / Built-in",
+                "Notes": (
+                    "In-memory synthetic dataset; local DB untouched"
+                    if demo_mode
+                    else "8 tables incl. ai_insights & workflow_approvals in smart_factory.db"
+                ),
+            },
+            {"Component": "4 Factory Python Agents", "Status": "Synthetic Samples (Demo)" if demo_mode else "Implemented & Active", "Cost": "Free / OSS", "Notes": "Monitoring, Predictive, Decision, Orchestration"},
+            {"Component": "n8n Community Approval Flow", "Status": "Disabled in Public Demo" if demo_mode else "Implemented (Docker)", "Cost": "Free / OSS", "Notes": "Disabled in public demo" if demo_mode else "Wait registration + human approval callback sync"},
+            {"Component": "Slack Notifications", "Status": "Disabled in Public Demo" if demo_mode else "External (n8n)", "Cost": "External", "Notes": "Disabled in public demo" if demo_mode else "Not integrated directly in FastAPI/Streamlit codebase; status not polled"},
+            {"Component": "Streamlit Control Room UI", "Status": "Demo Mode Active" if demo_mode else "Implemented & Active", "Cost": "Free / OSS", "Notes": "8 responsive pages, dark/light theme, Plotly visuals"},
+            {"Component": "2D Schematic Digital Twin", "Status": "Synthetic Demo Data" if demo_mode else "Implemented (Simulated)", "Cost": "Free / OSS", "Notes": "2D factory floor map + CNC schematic"},
+            {"Component": "NVIDIA Nemotron Advisory", "Status": "Disabled in Public Demo" if demo_mode else "Implemented & Active (Advisory)", "Cost": "NVIDIA Build API", "Notes": "Synthetic advisory sample only" if demo_mode else "nvidia/nemotron-3.5-super-vl-120b-a12b; never overrides rules"},
             {"Component": "NVIDIA NeMo Guardrails", "Status": "Planned (Not Active)", "Cost": "Free / OSS", "Notes": "Future safety policy guardrails"},
             {"Component": "NVIDIA Omniverse / OpenUSD", "Status": "Planned (Not Active)", "Cost": "Hardware dependent", "Notes": "Future 3D Digital Twin live sync"},
         ]

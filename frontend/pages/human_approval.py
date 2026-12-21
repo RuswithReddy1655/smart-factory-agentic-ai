@@ -344,9 +344,13 @@ def render(
     snapshot: DatabaseSnapshot,
     api_client: FactoryAPIClient,
     backend_online: bool,
-    demo_mode: bool = False,
+    demo_mode: bool | None = None,
 ) -> None:
     """Render pending critical actions requiring operator approval or rejection."""
+    if demo_mode is None:
+        from frontend.utils.demo_data import is_demo_mode
+
+        demo_mode = is_demo_mode()
     pending_df = get_pending_actions_enriched(snapshot) if snapshot.connected else pd.DataFrame()
 
     right_badges = render_badge(
@@ -369,9 +373,9 @@ def render(
 
     if demo_mode:
         st.info(
-            "🧪 **DEMO MODE:** Real `Approve Action` / `Reject Action` API calls are **disabled**. "
-            "Use the optional session-only preview buttons below to explore the approval workflow in temporary browser memory — "
-            "no FastAPI calls, SQLite writes, or n8n/Slack triggers occur."
+            "🧪 **PUBLIC DEMO MODE ACTIVE:** FastAPI, n8n, and Slack are disabled in Public Demo. "
+            "Real `Approve Action` / `Reject Action` buttons are disabled. "
+            "Examples below use the synthetic demo dataset only."
         )
         if st.button("↺ Reset Demo Approval Queue", key="btn_reset_demo_queue"):
             from frontend.utils.demo_data import reset_session_demo_snapshot
