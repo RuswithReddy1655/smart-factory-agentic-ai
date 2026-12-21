@@ -44,7 +44,11 @@ def render(
 
     render_page_header(
         title="Factory Operations Overview",
-        subtitle="Real-time view of machine health, active alerts, agent decisions, and pending approvals.",
+        subtitle=(
+            "Overview of simulated factory health, machine conditions, alerts and maintenance insights."
+            if demo_mode
+            else "Real-time view of machine health, active alerts, agent decisions, and pending approvals."
+        ),
         eyebrow="COMMAND CENTER",
         right_html="".join(header_badges),
     )
@@ -56,7 +60,13 @@ def render(
     # Row 1: Asset Health KPIs
     c1, c2, c3, c4 = st.columns(4)
     with c1:
-        render_kpi_card("Total / Active Machines", kpis["total_machines"], "Valid tracked assets in SQLite", COLORS["accent_blue"], "🏭")
+        render_kpi_card(
+            "Total / Active Machines",
+            kpis["total_machines"],
+            "Synthetic machine records" if demo_mode else "Valid tracked assets in SQLite",
+            COLORS["accent_blue"],
+            "🏭",
+        )
     with c2:
         render_kpi_card("Healthy Machines", kpis["operational_machines"], "Latest status: normal", COLORS["normal"], "🟢")
     with c3:
@@ -77,7 +87,13 @@ def render(
         else COLORS["text_muted"]
     )
     with c5:
-        render_kpi_card("Sensor Readings", kpis["total_readings"], "Validated telemetry rows", COLORS["accent_cyan"], "📡")
+        render_kpi_card(
+            "Sensor Readings",
+            kpis["total_readings"],
+            "Synthetic sensor readings" if demo_mode else "Validated telemetry rows",
+            COLORS["accent_cyan"],
+            "📡",
+        )
     with c6:
         render_kpi_card(
             "Detected Anomalies",
@@ -126,7 +142,11 @@ def render(
                     width="stretch",
                     key="overview_health_donut",
                 )
-                st.caption("Computed from each valid machine's latest sensor reading.")
+                st.caption(
+                    "Computed from synthetic sample sensor readings."
+                    if demo_mode
+                    else "Computed from each valid machine's latest sensor reading."
+                )
 
         # Machine status snapshot grid & recent alerts
         left, right = st.columns([1.2, 1.0])

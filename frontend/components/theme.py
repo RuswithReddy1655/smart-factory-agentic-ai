@@ -113,37 +113,36 @@ def inject_theme() -> None:
             min-height: 2.6rem !important;
         }}
 
-        /* Sidebar shell — natural scrollable block flow (no flex-shrink overlap!) */
+        /* Sidebar shell — single unified scroll container so bottom cards never clip */
         section[data-testid="stSidebar"] {{
             background-color: var(--sf-bg-sidebar);
             border-right: 1px solid var(--sf-border);
-            min-height: 100dvh;
-            overflow-x: hidden !important;
-            box-sizing: border-box;
-        }}
-        section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] {{
-            min-height: 2.25rem !important;
-            height: 2.25rem !important;
-            padding: 0.45rem 0.75rem 0 0.75rem !important;
-            margin-bottom: 0 !important;
-        }}
-        section[data-testid="stSidebar"] > div:first-child {{
-            padding: 0.4rem 0.9rem 1.25rem 0.9rem !important;
+            height: 100dvh !important;
+            max-height: 100dvh !important;
             overflow-y: auto !important;
             overflow-x: hidden !important;
             -webkit-overflow-scrolling: touch;
+            box-sizing: border-box;
         }}
-        section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
-            padding: 0.25rem 0.9rem 1.25rem 0.9rem !important;
-            overflow-y: auto !important;
-            overflow-x: hidden !important;
+        section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] {{
+            min-height: 2rem !important;
+            height: 2rem !important;
+            padding: 0.35rem 0.7rem 0 0.7rem !important;
+            margin-bottom: 0 !important;
         }}
+        section[data-testid="stSidebar"] > div:first-child {{
+            padding: 0.25rem 0.85rem 1rem 0.85rem !important;
+            height: auto !important;
+            overflow: visible !important;
+        }}
+        section[data-testid="stSidebar"] [data-testid="stSidebarContent"],
         section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {{
-            padding-top: 0.15rem !important;
-            padding-bottom: 1rem !important;
+            padding: 0.15rem 0 0.75rem 0 !important;
+            height: auto !important;
+            overflow: visible !important;
         }}
         section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {{
-            gap: 0.75rem !important;
+            gap: 0.52rem !important;
         }}
         section[data-testid="stSidebar"] [data-testid="stElementContainer"],
         section[data-testid="stSidebar"] [data-testid="stMarkdown"],
@@ -180,9 +179,9 @@ def inject_theme() -> None:
 
         /* Sidebar brand */
         .sf-sb-brand {{
-            padding: 0.2rem 0.1rem 0.9rem 0.1rem;
+            padding: 0.1rem 0.1rem 0.6rem 0.1rem;
             border-bottom: 1px solid var(--sf-border);
-            margin-bottom: 0.35rem;
+            margin-bottom: 0.1rem;
         }}
         .sf-sb-brand-row {{
             display: flex;
@@ -238,7 +237,7 @@ def inject_theme() -> None:
         /* Sleek sidebar navigation — exact Streamlit 1.68 stRadioGroup / stRadioOption selectors */
         section[data-testid="stSidebar"] [data-testid="stRadioGroup"],
         section[data-testid="stSidebar"] div[role="radiogroup"] {{
-            gap: 8px !important;
+            gap: 4px !important;
             display: flex !important;
             flex-direction: column !important;
             width: 100% !important;
@@ -249,9 +248,9 @@ def inject_theme() -> None:
             align-items: center !important;
             background: transparent !important;
             border: 1px solid transparent !important;
-            border-radius: 9px !important;
-            padding: 0.52rem 0.8rem !important;
-            min-height: 44px !important;
+            border-radius: 8px !important;
+            padding: 0.38rem 0.72rem !important;
+            min-height: 36px !important;
             margin: 0 !important;
             width: 100% !important;
             cursor: pointer !important;
@@ -336,10 +335,10 @@ def inject_theme() -> None:
             font-weight: 600 !important;
         }}
 
-        /* Clean Pending Approvals pill card (48–54px dedicated height) */
+        /* Clean Pending Approvals pill card */
         .sf-sb-alert {{
-            min-height: 48px;
-            padding: 0.62rem 0.82rem;
+            min-height: 40px;
+            padding: 0.46rem 0.76rem;
             border-radius: 10px;
             background: rgba(239, 68, 68, 0.10);
             border: 1px solid rgba(239, 68, 68, 0.36);
@@ -721,7 +720,7 @@ def inject_theme() -> None:
             background-color: var(--sf-bg-surface);
             border: 1px solid var(--sf-border);
             border-radius: 10px;
-            padding: 0.75rem 0.82rem;
+            padding: 0.6rem 0.75rem;
             overflow: hidden;
             box-sizing: border-box;
             width: 100%;
@@ -731,11 +730,11 @@ def inject_theme() -> None:
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
-            gap: 0.25rem 0.45rem;
-            padding: 0.26rem 0;
-            font-size: 0.77rem;
+            gap: 0.2rem 0.4rem;
+            padding: 0.18rem 0;
+            font-size: 0.75rem;
             color: var(--sf-text-secondary);
-            line-height: 1.3;
+            line-height: 1.25;
         }}
         .sf-conn-label {{
             min-width: 0;

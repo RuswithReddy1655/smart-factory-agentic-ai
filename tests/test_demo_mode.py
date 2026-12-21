@@ -70,9 +70,10 @@ class TestPublicDemoModeIsolation(unittest.TestCase):
             at.run()
             self.assertFalse(at.exception)
 
-            # Sidebar shows ONE clear PUBLIC DEMO MODE pill & exact status labels, zero localhost URLs
+            # Sidebar shows clean Synthetic Sandbox subtitle & exact status labels, zero duplicate DEMO pill, zero localhost URLs
             sidebar_md = " ".join(m.value for m in at.sidebar.markdown)
-            self.assertIn("PUBLIC DEMO MODE", sidebar_md)
+            self.assertNotIn("PUBLIC DEMO MODE", sidebar_md)
+            self.assertIn("Synthetic Sandbox", sidebar_md)
             self.assertIn("Public Demo – Local Integrations Disabled", sidebar_md)
             self.assertIn("Local Integration Disabled", sidebar_md)
             self.assertIn("Synthetic Demo Data", sidebar_md)
@@ -81,7 +82,7 @@ class TestPublicDemoModeIsolation(unittest.TestCase):
             self.assertNotIn("127.0.0.1:8000", sidebar_md)
             self.assertNotIn("localhost", sidebar_md.lower())
 
-            # Global transparency notice shown once at app level
+            # Single compact public demonstration notice shown once at app level
             top_info = " ".join(i.value for i in at.info)
             self.assertIn("PUBLIC DEMO MODE", top_info)
             self.assertIn("Synthetic Sample Data Only", top_info)
@@ -177,7 +178,8 @@ class TestPublicDemoModeIsolation(unittest.TestCase):
             at = AppTest.from_file(DASHBOARD_PATH, default_timeout=25)
             at.run()
             self.assertFalse(at.exception)
-            self.assertIn("PUBLIC DEMO MODE", " ".join(m.value for m in at.sidebar.markdown))
+            self.assertIn("Public Demo – Local Integrations Disabled", " ".join(m.value for m in at.sidebar.markdown))
+            self.assertIn("PUBLIC DEMO MODE", " ".join(i.value for i in at.info))
             for opt in at.sidebar.radio[0].options:
                 at.sidebar.radio[0].set_value(opt).run()
                 self.assertFalse(at.exception, f"Cloud auto-demo failed on {opt}: {at.exception}")

@@ -200,13 +200,13 @@ def render(
             st.warning(f"n8n Connectivity Diagnostic: {health_detail}")
 
     with c2:
-        st.markdown("#### SQLite Table Row Counts (Raw vs. Validated)")
+        st.markdown("#### Synthetic Dataset Row Counts" if demo_mode else "#### SQLite Table Row Counts (Raw vs. Validated)")
         if physical.connected:
             rows = [
                 {
-                    "Table": name,
-                    "Raw SQLite Rows": physical.table_counts[name],
-                    "Valid Operational Rows": snapshot.table_counts[name],
+                    "Dataset" if demo_mode else "Table": name,
+                    "Sample Rows" if demo_mode else "Raw SQLite Rows": physical.table_counts[name],
+                    "Valid Rows" if demo_mode else "Valid Operational Rows": snapshot.table_counts[name],
                     "Excluded Invalid": snapshot.excluded_record_counts.get(name, 0),
                 }
                 for name in physical.table_counts

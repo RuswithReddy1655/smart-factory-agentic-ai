@@ -55,11 +55,6 @@ def render_sidebar(
         st.session_state["ui_theme"] = "dark"
 
     with st.sidebar:
-        demo_pill = (
-            f'<div class="sf-sb-demo-pill">{_render_compact_badge("warning", "PUBLIC DEMO MODE", "Synthetic data only; live backend disabled")}</div>'
-            if demo_mode
-            else ""
-        )
         _render_html(
             f'<div class="sf-sb-brand">'
             f'<div class="sf-sb-brand-row">'
@@ -69,7 +64,6 @@ def render_sidebar(
             f'<div class="sf-sb-subtitle">{"Synthetic Sandbox" if demo_mode else "Operations Platform"}</div>'
             f'</div>'
             f'</div>'
-            f'{demo_pill}'
             f'</div>'
         )
 

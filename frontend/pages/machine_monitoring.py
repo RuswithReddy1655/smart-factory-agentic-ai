@@ -52,7 +52,11 @@ def render(
     """Render live telemetry monitoring for stored machines."""
     render_page_header(
         title="Machine Monitoring",
-        subtitle="Temperature, vibration, and RPM trends with live operating threshold limits.",
+        subtitle=(
+            "Synthetic temperature, vibration, and RPM readings with operating threshold limits."
+            if demo_mode
+            else "Temperature, vibration, and RPM trends with live operating threshold limits."
+        ),
         eyebrow="TELEMETRY & SCADA",
     )
 
