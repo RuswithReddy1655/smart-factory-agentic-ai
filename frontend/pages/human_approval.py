@@ -389,7 +389,7 @@ def render(
     render_page_header(
         title="Human Approval Center",
         subtitle=(
-            "Simulated pending, approved, and rejected examples. Real backend approval and rejection actions remain disabled in public mode."
+            "Simulated pending, approved, and rejected actions. Real backend approval and execution controls are disabled in this environment."
             if demo_mode
             else "Critical actions remain blocked until n8n Wait registration completes (or standalone mode) and an operator confirms review."
         ),
@@ -404,7 +404,7 @@ def render(
                 "Real `Approve Action` / `Reject Action` buttons are disabled. Preview controls below update temporary browser session state only."
             )
         with c_rst:
-            if st.button("↺ Reset Demo Queue", width="stretch", key="btn_reset_demo_queue"):
+            if st.button("↺ Reset Sample Queue", width="stretch", key="btn_reset_demo_queue"):
                 from frontend.utils.demo_data import reset_session_demo_snapshot
 
                 reset_session_demo_snapshot()
@@ -457,8 +457,8 @@ def render(
         return
 
     if demo_mode:
-        reviewer = "demo_visitor"
-        note = "Session-only demo preview"
+        reviewer = "operator_preview"
+        note = "Session-only preview"
     else:
         with st.expander("Default Reviewer Credentials (applied to confirmations below)", expanded=False):
             rc1, rc2 = st.columns([1.2, 2.2])
@@ -532,16 +532,16 @@ def render(
         if demo_mode:
             can_review = False
             sync_label = "Simulated"
-            readiness_label = "Demo Preview Only"
+            readiness_label = "Session Preview Only"
             readiness_help = (
-                "This is a simulated critical action. Real workflow integrations and machine execution are "
-                "disabled in this public demonstration. Use the session-only preview controls to explore the approval experience."
+                "This is a simulated critical action. Live workflow integrations and machine execution are "
+                "not connected in this environment. Use the session-only preview controls to explore the approval workflow."
             )
             badge_group_html = "".join(
                 [
-                    render_badge("pending_approval", "Approval: Demo Pending"),
+                    render_badge("pending_approval", "Approval: Pending"),
                     render_badge("pending", "Workflow: Simulated"),
-                    render_badge("disabled", "Integration: Disabled in Public Demo"),
+                    render_badge("disabled", "Integration: Local Disabled"),
                     render_badge("warning", "Execution: Simulated – Not Executed"),
                 ]
             )
@@ -581,7 +581,7 @@ def render(
             if rules
             else '<span style="color:var(--sf-text-muted);">—</span>'
         )
-        corr_label = "Demo Scenario ID" if demo_mode else "Trigger Correlation"
+        corr_label = "Scenario ID" if demo_mode else "Trigger Correlation"
         corr_value = "Simulated" if demo_mode else trigger_id_txt
 
         st.markdown(
@@ -598,7 +598,7 @@ def render(
                     f'<div style="font-size:0.93rem;font-weight:650;color:var(--sf-text-primary);margin-bottom:0.55rem;">{escape_html(recommended)}</div>',
                     f'<div class="sf-meta-grid" style="margin-bottom:0.55rem;">',
                     f'<div><div class="sf-meta-label">Risk Score</div><div class="sf-meta-value">{risk_html}</div></div>',
-                    f'<div><div class="sf-meta-label">Human Approval Status</div><div class="sf-meta-value" style="color:{COLORS["warning"]};">{"Demo Pending" if demo_mode else ("Pending (Mandatory)" if req_approval else "Not Required")}</div></div>',
+                    f'<div><div class="sf-meta-label">Human Approval Status</div><div class="sf-meta-value" style="color:{COLORS["warning"]};">{"Pending (Simulated)" if demo_mode else ("Pending (Mandatory)" if req_approval else "Not Required")}</div></div>',
                     f'<div><div class="sf-meta-label">{corr_label}</div><div class="sf-meta-value sf-mono">{escape_html(corr_value)}</div></div>',
                     f'<div><div class="sf-meta-label">Created (UTC)</div><div class="sf-meta-value sf-mono">{escape_html(created_ts)}</div></div>',
                     f'</div>',

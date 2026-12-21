@@ -70,22 +70,23 @@ class TestPublicDemoModeIsolation(unittest.TestCase):
             at.run()
             self.assertFalse(at.exception)
 
-            # Sidebar shows clean Synthetic Sandbox subtitle & exact status labels, zero duplicate DEMO pill, zero localhost URLs
+            # Sidebar shows Operations Platform & clean system status labels, zero Public Demo branding, zero localhost URLs
             sidebar_md = " ".join(m.value for m in at.sidebar.markdown)
             self.assertNotIn("PUBLIC DEMO MODE", sidebar_md)
-            self.assertIn("Synthetic Sandbox", sidebar_md)
-            self.assertIn("Public Demo – Local Integrations Disabled", sidebar_md)
+            self.assertNotIn("Public Demo", sidebar_md)
+            self.assertNotIn("Synthetic Sandbox", sidebar_md)
+            self.assertIn("Operations Platform", sidebar_md)
+            self.assertIn("Sample Dataset", sidebar_md)
             self.assertIn("Local Integration Disabled", sidebar_md)
-            self.assertIn("Synthetic Demo Data", sidebar_md)
-            self.assertIn("Private Database Not Connected", sidebar_md)
+            self.assertIn("Not Connected", sidebar_md)
             self.assertIn("Simulation Only", sidebar_md)
             self.assertNotIn("127.0.0.1:8000", sidebar_md)
             self.assertNotIn("localhost", sidebar_md.lower())
 
-            # Single compact public demonstration notice shown once at app level
+            # No top PUBLIC DEMO MODE banner
             top_info = " ".join(i.value for i in at.info)
-            self.assertIn("PUBLIC DEMO MODE", top_info)
-            self.assertIn("Synthetic Sample Data Only", top_info)
+            self.assertNotIn("PUBLIC DEMO MODE", top_info)
+            self.assertNotIn("Public Demo", top_info)
 
             options = list(at.sidebar.radio[0].options)
             self.assertEqual(len(options), 8)
@@ -96,8 +97,9 @@ class TestPublicDemoModeIsolation(unittest.TestCase):
                 all_md = " ".join(m.value for m in at.markdown)
                 all_err = " ".join(e.value for e in at.error)
                 all_warn = " ".join(w.value for w in at.warning)
-                # Verify no repeated per-page DEMO MODE header pills
+                # Verify no Public Demo branding or misleading offline banners
                 self.assertNotIn(">DEMO MODE<", all_md, f"Duplicate DEMO MODE badge on {opt}")
+                self.assertNotIn("Public Demo", all_md, f"Public Demo text found on {opt}")
                 self.assertNotIn("FastAPI backend is offline", all_err, f"Misleading offline error on {opt}")
                 self.assertNotIn("FastAPI backend is offline", all_warn, f"Misleading offline warning on {opt}")
                 self.assertNotIn("127.0.0.1:8000", all_md, f"Localhost URL leaked on {opt}")
@@ -113,15 +115,15 @@ class TestPublicDemoModeIsolation(unittest.TestCase):
                 elif "Agent Intelligence" in opt:
                     self.assertTrue(next(b for b in at.button if b.key == "agents_sim_run_btn").disabled)
                     self.assertTrue(next(b for b in at.button if b.key == "agents_n8n_trigger_btn").disabled)
-                    self.assertIn("Unavailable (Demo)", all_md)
-                    self.assertIn("UNAVAILABLE (DEMO)", all_md)
+                    self.assertIn("n8n: Local Integration Disabled", all_md)
+                    self.assertIn("NOT CONNECTED", all_md)
                 elif "Human Approval" in opt:
-                    # No real n8n waiting messages or reviewer credentials in Public Demo
+                    # No real n8n waiting messages or reviewer credentials in isolated mode
                     self.assertNotIn("Waiting for n8n registration", all_md)
                     self.assertNotIn("Default Reviewer Credentials", all_md)
-                    self.assertIn("Approval: Demo Pending", all_md)
+                    self.assertIn("Approval: Pending", all_md)
                     self.assertIn("Workflow: Simulated", all_md)
-                    self.assertIn("Integration: Disabled in Public Demo", all_md)
+                    self.assertIn("Integration: Local Disabled", all_md)
                     self.assertIn("Execution: Simulated", all_md)
 
                     # Real Approve/Reject buttons MUST be disabled in demo mode
@@ -139,7 +141,7 @@ class TestPublicDemoModeIsolation(unittest.TestCase):
                     demo_snap = at.session_state["demo_snapshot"]
                     row = demo_snap.executions[demo_snap.executions["action_id"] == "demo-act-pending-01"].iloc[0]
                     self.assertEqual(row["status"], "approved_and_executed")
-                    self.assertIn("DEMO SESSION PREVIEW", str(row["review_note"]))
+                    self.assertIn("SESSION PREVIEW", str(row["review_note"]))
 
                     # Reset restores initial demo queue cleanly
                     next(b for b in at.button if b.key == "btn_reset_demo_queue").click().run()
@@ -152,10 +154,10 @@ class TestPublicDemoModeIsolation(unittest.TestCase):
                 elif "System Settings" in opt:
                     self.assertTrue(next(b for b in at.button if b.key == "settings_apply_url").disabled)
                     self.assertTrue(next(b for b in at.button if b.key == "settings_reset_url").disabled)
-                    self.assertIn("DEMO (DISABLED)", all_md)
-                    self.assertIn("SYNTHETIC DEMO", all_md)
+                    self.assertIn("NOT CONNECTED", all_md)
+                    self.assertIn("Sample factory data is used in this environment. Live integrations and machine execution are not connected.", all_md)
+                    self.assertIn("Sample Dataset", all_md)
                     self.assertIn("Local Integration Disabled", all_md)
-                    self.assertIn("Private Database Not Connected", all_md)
                     self.assertNotIn("smart_factory.db", all_md)
                     for df_el in at.dataframe:
                         self.assertNotIn("127.0.0.1:8000", df_el.value.to_string())
@@ -187,8 +189,11 @@ class TestPublicDemoModeIsolation(unittest.TestCase):
             at = AppTest.from_file(DASHBOARD_PATH, default_timeout=25)
             at.run()
             self.assertFalse(at.exception)
-            self.assertIn("Public Demo – Local Integrations Disabled", " ".join(m.value for m in at.sidebar.markdown))
-            self.assertIn("PUBLIC DEMO MODE", " ".join(i.value for i in at.info))
+            sidebar_md = " ".join(m.value for m in at.sidebar.markdown)
+            self.assertIn("Operations Platform", sidebar_md)
+            self.assertIn("Sample Dataset", sidebar_md)
+            self.assertNotIn("Public Demo", sidebar_md)
+            self.assertNotIn("PUBLIC DEMO MODE", " ".join(i.value for i in at.info))
             for opt in at.sidebar.radio[0].options:
                 at.sidebar.radio[0].set_value(opt).run()
                 self.assertFalse(at.exception, f"Cloud auto-demo failed on {opt}: {at.exception}")

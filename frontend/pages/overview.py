@@ -63,7 +63,7 @@ def render(
         render_kpi_card(
             "Total / Active Machines",
             kpis["total_machines"],
-            "Synthetic machine records" if demo_mode else "Valid tracked assets in SQLite",
+            "Sample machine records" if demo_mode else "Valid tracked assets in SQLite",
             COLORS["accent_blue"],
             "🏭",
         )
@@ -90,7 +90,7 @@ def render(
         render_kpi_card(
             "Sensor Readings",
             kpis["total_readings"],
-            "Synthetic sensor readings" if demo_mode else "Validated telemetry rows",
+            "Sample sensor readings" if demo_mode else "Validated telemetry rows",
             COLORS["accent_cyan"],
             "📡",
         )
@@ -143,7 +143,7 @@ def render(
                     key="overview_health_donut",
                 )
                 st.caption(
-                    "Computed from synthetic sample sensor readings."
+                    "Computed from sample sensor readings."
                     if demo_mode
                     else "Computed from each valid machine's latest sensor reading."
                 )

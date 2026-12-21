@@ -33,7 +33,7 @@ def render(
     render_page_header(
         title="Digital Twin — 2D Factory Floor & CNC Asset",
         subtitle=(
-            "Interactive 2D Plotly factory layout and machine schematic powered by synthetic demo telemetry."
+            "Interactive 2D Plotly factory layout and machine schematic powered by sample telemetry."
             if demo_mode
             else "Interactive 2D Plotly factory layout and machine schematic driven by live SQLite telemetry."
         ),
@@ -80,7 +80,7 @@ def render(
         )
         st.caption(
             (
-                "Colors reflect each machine's latest synthetic sample status (green = normal, amber = warning, red = critical). "
+                "Colors reflect each machine's latest sample status (green = normal, amber = warning, red = critical). "
                 "Use the selector above to inspect an asset's 2D schematic below."
             )
             if demo_mode
@@ -182,7 +182,7 @@ def render(
                 {render_badge("unknown", "Not Yet Connected")}
             </div>
             <div style="font-size:0.83rem;color:var(--sf-text-secondary);line-height:1.6;">
-                This page intentionally provides a <strong>2D Python/Plotly digital twin</strong> driven by {'synthetic demonstration telemetry' if demo_mode else 'real SQLite data'}.
+                This page intentionally provides a <strong>2D Python/Plotly digital twin</strong> driven by {'sample factory telemetry' if demo_mode else 'real SQLite data'}.
                 No live NVIDIA Omniverse instance is connected. Future upgrade path:
                 <ul style="margin:0.35rem 0 0 0;padding-left:1.2rem;">
                     <li><strong>OpenUSD Assets:</strong> Export CNC stages under <code>digital_twin/</code> with prim attributes for temperature, vibration, and RPM.</li>

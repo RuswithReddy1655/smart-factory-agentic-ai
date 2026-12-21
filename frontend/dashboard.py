@@ -76,11 +76,7 @@ def main() -> None:
     demo_mode = is_demo_mode()
 
     st.set_page_config(
-        page_title=(
-            "Smart Factory Agentic AI | Public Demo"
-            if demo_mode
-            else "Smart Factory Agentic AI | Control Room"
-        ),
+        page_title="Smart Factory AI | Operations Platform",
         page_icon="⚡",
         layout="wide",
         initial_sidebar_state="auto",
@@ -125,12 +121,6 @@ def main() -> None:
         api_url=api_base_url,
         demo_mode=demo_mode,
     )
-
-    if demo_mode:
-        st.info(
-            "**PUBLIC DEMO MODE** — Synthetic Sample Data Only. "
-            "Live backend, database, AI, n8n, and Slack actions are disabled."
-        )
 
     if page == "overview":
         overview.render(snapshot=snapshot, api_client=api_client, demo_mode=demo_mode)

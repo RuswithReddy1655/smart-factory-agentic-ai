@@ -64,7 +64,7 @@ def render(
     render_page_header(
         title="Agent Intelligence & Orchestration",
         subtitle=(
-            "Sample four-agent pipeline results. NVIDIA Nemotron API and n8n automation are disabled in Public Demo Mode."
+            "Four-agent pipeline results on sample telemetry. External NVIDIA Nemotron API and n8n automation are not connected."
             if demo_mode
             else "Deterministic multi-agent execution flow clearly separated from advisory NVIDIA Nemotron AI insights."
         ),
@@ -185,7 +185,7 @@ def render(
     ai_metrics = compute_ai_insight_metrics(ai_df)
 
     avail_label = (
-        "UNAVAILABLE (DEMO)"
+        "NOT CONNECTED"
         if demo_mode
         else ("AVAILABLE" if ai_metrics["latest_available"] else ("NO DATA" if ai_df.empty else "FALLBACK"))
     )
@@ -200,8 +200,8 @@ def render(
     )
     if demo_mode:
         st.info(
-            "NVIDIA Nemotron live API calls are **unavailable in Public Demo Mode**. "
-            "Entries below are static synthetic sample advisory records."
+            "NVIDIA Nemotron live API calls are not connected in this environment. "
+            "Entries below represent sample advisory records."
         )
     latency_display = (
         f"{ai_metrics['avg_latency_ms']:.1f} ms"

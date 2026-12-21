@@ -62,15 +62,15 @@ def render_simulator_panel(
         f"""
         <div class="sf-panel-title" style="margin-top:0.1rem;">
             <span>🎛️ {escape_html(title)}</span>
-            <span style="font-size:0.71rem;color:var(--sf-accent-cyan);font-weight:600;">{'Disabled in Public Demo Mode' if demo_mode else 'Simulated Telemetry Only'}</span>
+            <span style="font-size:0.71rem;color:var(--sf-accent-cyan);font-weight:600;">{'Local Integration Disabled' if demo_mode else 'Simulated Telemetry Only'}</span>
         </div>
         """,
         unsafe_allow_html=True,
     )
     if demo_mode:
         st.caption(
-            "Live pipeline execution (`POST /agents/run`) is disabled in **Public Demo Mode**. "
-            "Browse the pre-loaded synthetic normal, warning, and critical examples across all pages."
+            "Live pipeline execution (`POST /agents/run`) is disabled in this environment. "
+            "Browse the pre-loaded sample normal, warning, and critical scenarios across all pages."
         )
 
     if compact:
@@ -166,13 +166,13 @@ def render_n8n_automation_panel(
         st.markdown(
             f'<div class="sf-panel-title" style="margin-top:0.1rem;">'
             f'<span>🔁 n8n Workflow Automation — Smart Factory Agentic AI Orchestration</span>'
-            f'<span class="sf-header-actions">{render_badge("disabled", "n8n: Unavailable (Demo)")}</span>'
+            f'<span class="sf-header-actions">{render_badge("disabled", "n8n: Local Integration Disabled")}</span>'
             f'</div>',
             unsafe_allow_html=True,
         )
         st.info(
-            "n8n workflow orchestration and Slack notifications are **unavailable in Public Demo Mode**. "
-            "No webhooks or external automation triggers are called from this public deployment."
+            "n8n workflow orchestration and Slack notifications are not connected in this environment. "
+            "No webhooks or external automation triggers are called."
         )
         c_m, c_s, c_b = st.columns([2.2, 1.5, 1.4])
         with c_m:

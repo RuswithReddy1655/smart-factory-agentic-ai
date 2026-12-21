@@ -61,7 +61,7 @@ def render_sidebar(
             f'<div class="sf-sb-logo" style="background:{COLORS["accent_blue"]};">⚡</div>'
             f'<div class="sf-sb-brand-text">'
             f'<div class="sf-sb-title">Smart Factory AI</div>'
-            f'<div class="sf-sb-subtitle">{"Synthetic Sandbox" if demo_mode else "Operations Platform"}</div>'
+            f'<div class="sf-sb-subtitle">Operations Platform</div>'
             f'</div>'
             f'</div>'
             f'</div>'
@@ -87,13 +87,13 @@ def render_sidebar(
         if demo_mode:
             status_rows = (
                 f'<div class="sf-conn-row"><span class="sf-conn-label">Application</span>{_render_compact_badge("online", "Online")}</div>'
-                f'<div class="sf-conn-row"><span class="sf-conn-label">Data Source</span>{_render_compact_badge("pending", "Synthetic", "Synthetic Demo Data")}</div>'
+                f'<div class="sf-conn-row"><span class="sf-conn-label">Data Source</span>{_render_compact_badge("pending", "Sample Dataset", "Sample Dataset")}</div>'
                 f'<div class="sf-conn-row"><span class="sf-conn-label">FastAPI</span>{_render_compact_badge("disabled", "Disabled", "Local Integration Disabled")}</div>'
-                f'<div class="sf-conn-row"><span class="sf-conn-label">SQLite</span>{_render_compact_badge("disabled", "Not Connected", "Private Database Not Connected")}</div>'
+                f'<div class="sf-conn-row"><span class="sf-conn-label">Database</span>{_render_compact_badge("disabled", "Not Connected", "Not Connected")}</div>'
                 f'<div class="sf-conn-row"><span class="sf-conn-label">n8n / Slack</span>{_render_compact_badge("disabled", "Disabled", "Local Integration Disabled")}</div>'
-                f'<div class="sf-conn-row"><span class="sf-conn-label">Actions</span>{_render_compact_badge("warning", "Sim Only", "Simulation Only")}</div>'
+                f'<div class="sf-conn-row"><span class="sf-conn-label">Machine Actions</span>{_render_compact_badge("warning", "Sim Only", "Simulation Only")}</div>'
             )
-            footer_note = '<div class="sf-conn-url">Public Demo – Local Integrations Disabled</div>'
+            footer_note = ""
         else:
             backend_badge = _render_compact_badge(
                 "online" if backend_online else "offline",

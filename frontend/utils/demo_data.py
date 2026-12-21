@@ -96,7 +96,7 @@ class DemoAPIClient:
             ok=False,
             status_code=403,
             data=None,
-            error=f"{action} is disabled in Public Demo Mode (synthetic data only).",
+            error=f"{action} is disabled in this environment (sample data only).",
         )
 
     def health(self) -> APIResult:
@@ -104,7 +104,7 @@ class DemoAPIClient:
             ok=False,
             status_code=None,
             data=None,
-            error="Backend connectivity disabled in Public Demo Mode.",
+            error="Backend connectivity is disabled in this environment.",
         )
 
     def get_sensor_data(self, machine_id: str | None = None, limit: int = 50) -> APIResult:
@@ -141,7 +141,7 @@ class DemoAPIClient:
                 "recent_triggers": [],
                 "approval_syncs": [],
             },
-            error="n8n workflow integration is unavailable in Public Demo Mode.",
+            error="n8n workflow integration is not connected in this environment.",
         )
 
     def trigger_workflow(self, **kwargs: Any) -> APIResult:
@@ -725,7 +725,7 @@ def build_demo_snapshot() -> DatabaseSnapshot:
                 "Flush coolant lines and verify pump pressure differential.",
                 "Re-balance toolholder assembly and re-run baseline vibration capture.",
             ]),
-            "confidence_note": "Synthetic demo advisory sample — live NVIDIA Nemotron API is disabled in Public Demo Mode.",
+            "confidence_note": "Sample advisory record — live NVIDIA Nemotron API is not connected in this environment.",
             "latency_ms": 1420.5,
             "prompt_tokens": 318,
             "completion_tokens": 184,
@@ -756,7 +756,7 @@ def build_demo_snapshot() -> DatabaseSnapshot:
                 "Inspect and index cutting insert at next planned stop.",
                 "Verify chuck clamping pressure and concentricity.",
             ]),
-            "confidence_note": "Synthetic demo advisory sample — live NVIDIA Nemotron API is disabled in Public Demo Mode.",
+            "confidence_note": "Sample advisory record — live NVIDIA Nemotron API is not connected in this environment.",
             "latency_ms": 1185.0,
             "prompt_tokens": 274,
             "completion_tokens": 142,
@@ -834,7 +834,7 @@ def build_demo_snapshot() -> DatabaseSnapshot:
 
     return DatabaseSnapshot(
         connected=True,
-        db_path="IN-MEMORY SYNTHETIC DEMO DATASET (No SQLite Connected)",
+        db_path="IN-MEMORY SAMPLE DATASET (Database Not Connected)",
         tables_found=[
             "sensor_readings",
             "anomaly_reports",
@@ -889,16 +889,16 @@ def preview_demo_decision(
     is_approve = decision == "approve"
     execs.loc[mask, "status"] = "approved_and_executed" if is_approve else "rejected"
     execs.loc[mask, "executed"] = bool(is_approve)
-    execs.loc[mask, "reviewed_by"] = reviewer.strip() or "demo_visitor"
-    execs.loc[mask, "review_note"] = f"[DEMO SESSION PREVIEW] {note}".strip()
+    execs.loc[mask, "reviewed_by"] = reviewer.strip() or "operator_preview"
+    execs.loc[mask, "review_note"] = f"[SESSION PREVIEW] {note}".strip()
     execs.loc[mask, "reviewed_at"] = now_iso
     execs.loc[mask, "reviewed_at_dt"] = now_dt
     if is_approve:
         execs.loc[mask, "executed_at"] = now_iso
         execs.loc[mask, "executed_at_dt"] = now_dt
-        execs.loc[mask, "message"] = "[DEMO PREVIEW] Session-only simulated approval (no backend/DB touched)."
+        execs.loc[mask, "message"] = "[SESSION PREVIEW] Simulated approval (no backend/DB modified)."
     else:
-        execs.loc[mask, "message"] = "[DEMO PREVIEW] Session-only simulated rejection (never executed)."
+        execs.loc[mask, "message"] = "[SESSION PREVIEW] Simulated rejection (never executed)."
 
     wf = snap.workflow_approvals.copy()
     wf_mask = wf["action_id"] == action_id
