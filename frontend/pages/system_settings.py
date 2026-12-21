@@ -31,15 +31,9 @@ def render(
 
         demo_mode = is_demo_mode()
     right_badges = render_badge("normal", "Secrets Redacted")
-    if demo_mode:
-        right_badges = f'{render_badge("warning", "DEMO MODE")}{right_badges}'
     render_page_header(
-        title="System Settings & Diagnostics",
-        subtitle=(
-            "PUBLIC DEMO MODE — All private backend, database, NVIDIA AI, n8n, and Slack integrations are disabled."
-            if demo_mode
-            else "Service health, read-only SQLite table metrics, integration status, and operating thresholds. No secrets or tokens are ever displayed."
-        ),
+        title="System Settings",
+        subtitle="Service connectivity, operating thresholds, and platform integration status.",
         eyebrow="CONFIGURATION & HEALTH",
         right_html=right_badges,
     )
@@ -62,29 +56,23 @@ def render(
         pending_waits = int(wf_data.get("pending_waits") or 0)
 
         ai_metrics = compute_ai_insight_metrics(snapshot.ai_insights) if snapshot.connected else {}
-        nvidia_state = (
-            "AVAILABLE" if ai_metrics.get("latest_available")
-            else ("FALLBACK" if (snapshot.connected and not snapshot.ai_insights.empty) else "NO DATA")
-        )
-        nvidia_color = (
-            COLORS["normal"] if nvidia_state == "AVAILABLE"
-            else (COLORS["warning"] if nvidia_state == "FALLBACK" else COLORS["text_muted"])
-        )
+        nvidia_state = "CONNECTED" if ai_metrics.get("latest_available") else "DISABLED"
+        nvidia_color = COLORS["normal"] if nvidia_state == "CONNECTED" else COLORS["warning"]
 
     k1, k2, k3, k4, k5 = st.columns(5)
     with k1:
         render_kpi_card(
             "FastAPI Backend",
             "DEMO (DISABLED)" if demo_mode else ("ONLINE" if backend_online else "OFFLINE"),
-            "Disabled in Public Demo" if demo_mode else (health_data.get("version", APP_VERSION) if health_data else api_client.base_url),
+            "Local Integration Disabled" if demo_mode else (health_data.get("version", APP_VERSION) if health_data else api_client.base_url),
             COLORS["warning"] if demo_mode else (COLORS["normal"] if backend_online else COLORS["critical"]),
             "🔌",
         )
     with k2:
         render_kpi_card(
             "SQLite Database",
-            "SYNTHETIC DEMO" if demo_mode else ("CONNECTED" if snapshot.connected else "ERROR"),
-            "Synthetic Demo Data" if demo_mode else (f"{len(physical.tables_found)} tables (read-only)" if physical.connected else "Unavailable"),
+            "SYNTHETIC DEMO" if demo_mode else ("CONNECTED" if snapshot.connected else "OFFLINE"),
+            "Private Database Not Connected" if demo_mode else (f"{len(physical.tables_found)} tables (read-only)" if physical.connected else "Database unavailable"),
             COLORS["accent_cyan"] if demo_mode else (COLORS["normal"] if snapshot.connected else COLORS["critical"]),
             "🗄️",
         )
@@ -92,15 +80,15 @@ def render(
         render_kpi_card(
             "NVIDIA AI",
             "DEMO (DISABLED)" if demo_mode else nvidia_state,
-            "Disabled in Public Demo" if demo_mode else f"{ai_metrics.get('successful_count', 0)} success / {ai_metrics.get('failed_count', 0)} fail",
+            "Local Integration Disabled" if demo_mode else f"{ai_metrics.get('successful_count', 0)} success / {ai_metrics.get('failed_count', 0)} fail",
             COLORS["warning"] if demo_mode else nvidia_color,
             "✨",
         )
     with k4:
         render_kpi_card(
             "n8n Workflow",
-            "DEMO (DISABLED)" if demo_mode else ("ONLINE" if n8n_reachable else ("OFFLINE" if backend_online else "UNKNOWN")),
-            "Disabled in Public Demo" if demo_mode else f"Webhook cfg: {'Yes' if webhook_configured else 'No'} • Waits: {pending_waits}",
+            "DEMO (DISABLED)" if demo_mode else ("CONNECTED" if n8n_reachable else "DISCONNECTED"),
+            "Local Integration Disabled" if demo_mode else f"Webhook cfg: {'Yes' if webhook_configured else 'No'} • Waits: {pending_waits}",
             COLORS["warning"] if demo_mode else (COLORS["normal"] if n8n_reachable else COLORS["warning"]),
             "🔁",
         )
@@ -108,7 +96,7 @@ def render(
         render_kpi_card(
             "Slack Alerts",
             "DEMO (DISABLED)" if demo_mode else "EXTERNAL",
-            "Disabled in Public Demo" if demo_mode else "Managed in n8n (not polled)",
+            "Local Integration Disabled" if demo_mode else "Managed in n8n (not polled)",
             COLORS["warning"] if demo_mode else COLORS["text_muted"],
             "💬",
         )
@@ -120,9 +108,14 @@ def render(
         with st.container(border=True):
             st.markdown("#### Backend Connection Settings")
             if demo_mode:
-                st.info(
-                    "Running in **PUBLIC DEMO MODE**. Backend endpoint settings, live health checks, "
-                    "local SQLite paths, and private integrations are disabled."
+                st.caption(
+                    "Backend endpoint settings, live health checks, local SQLite paths, and private integrations are disabled."
+                )
+            elif not backend_online:
+                st.warning(
+                    f"FastAPI backend at `{api_client.base_url}` is currently unreachable. "
+                    "Read-only SQLite history remains available. Start Uvicorn locally to enable simulations and approvals:\n\n"
+                    "`uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000`"
                 )
             new_url = st.text_input(
                 "FastAPI Base URL (session setting)",
@@ -135,6 +128,7 @@ def render(
             with b1:
                 if st.button("Apply & Test Connection", type="primary", width="stretch", key="settings_apply_url", disabled=demo_mode) and not demo_mode:
                     st.session_state["api_base_url"] = new_url
+                    st.session_state["_force_health_refresh"] = True
                     test_res = FactoryAPIClient(base_url=new_url).health()
                     if test_res.ok:
                         st.success(f"Connected to {new_url} — {test_res.data}")
@@ -150,32 +144,60 @@ def render(
             else:
                 st.markdown(f"**SQLite Database Path (read-only):** `{snapshot.db_path}`")
             if (not demo_mode) and health_data:
-                with st.expander("Live GET /health JSON Response"):
+                with st.expander("Advanced Diagnostics — Live Health & Latest Approval Response"):
+                    st.markdown("**GET /health**")
                     st.json(health_data)
+                    last_app_resp = st.session_state.get("last_approval_api_response")
+                    if last_app_resp:
+                        st.markdown("**Latest Approval / Rejection API Response**")
+                        st.json(last_app_resp)
 
         # Safe workflow metadata (zero URLs or tokens)
+        workflow_active_raw = str(wf_data.get("workflow_active") or "unverified")
+        health_detail = wf_data.get("health_detail")
+        wf_active_labels = {
+            "active": "Active (Verified)",
+            "inactive": "Inactive (Webhook 404)",
+            "unverified": "Unverified (n8n Offline)",
+            "reachable_unverified": "Reachable (Not Triggered Yet)",
+            "not_configured": "Not Configured",
+        }
+        wf_active_txt = (
+            "Local Integration Disabled"
+            if demo_mode
+            else wf_active_labels.get(workflow_active_raw, "Unverified")
+        )
         wf_panel_badge = (
             render_badge("disabled", "Disabled in Public Demo")
             if demo_mode
-            else render_badge("online" if n8n_reachable else "offline", "n8n Online" if n8n_reachable else "n8n Unreachable")
+            else render_badge(
+                "online" if n8n_reachable else "offline",
+                "n8n Reachable" if n8n_reachable else "n8n Unreachable",
+            )
         )
         st.markdown(
-            f"""
-            <div class="sf-panel">
-                <div class="sf-panel-title">
-                    <span>Workflow &amp; Integration Flags (Redacted View)</span>
-                    {wf_panel_badge}
-                </div>
-                <div class="sf-meta-grid-2">
-                    <div><div class="sf-meta-label">n8n Webhook Configured</div><div class="sf-meta-value">{'Disabled in Public Demo' if demo_mode else ('Yes (server .env)' if webhook_configured else 'No')}</div></div>
-                    <div><div class="sf-meta-label">Pending n8n Wait Nodes</div><div class="sf-meta-value sf-mono">{'—' if demo_mode else pending_waits}</div></div>
-                    <div><div class="sf-meta-label">Total DB Rows</div><div class="sf-meta-value sf-mono">{sum(physical.table_counts.values()) if physical.connected else 0}{' (synthetic)' if demo_mode else f' ({snapshot.total_excluded_records} excluded)'}</div></div>
-                    <div><div class="sf-meta-label">Slack Integration</div><div class="sf-meta-value">{'Disabled in Public Demo' if demo_mode else 'External n8n node (not directly monitored)'}</div></div>
-                </div>
-            </div>
-            """,
+            "".join(
+                [
+                    '<div class="sf-panel">',
+                    '<div class="sf-panel-title">',
+                    '<span>Workflow &amp; Integration Status (Redacted View)</span>',
+                    f'{wf_panel_badge}',
+                    '</div>',
+                    '<div class="sf-meta-grid-2">',
+                    f'<div><div class="sf-meta-label">Webhook Configured</div><div class="sf-meta-value">{"Local Integration Disabled" if demo_mode else ("Yes (server .env)" if webhook_configured else "No")}</div></div>',
+                    f'<div><div class="sf-meta-label">n8n Service Reachable</div><div class="sf-meta-value">{"Local Integration Disabled" if demo_mode else ("Reachable" if n8n_reachable else "Unreachable")}</div></div>',
+                    f'<div><div class="sf-meta-label">Workflow Active</div><div class="sf-meta-value">{escape_html(wf_active_txt)}</div></div>',
+                    f'<div><div class="sf-meta-label">Pending Wait Nodes</div><div class="sf-meta-value sf-mono">{"—" if demo_mode else pending_waits}</div></div>',
+                    f'<div><div class="sf-meta-label">Slack Integration Monitoring</div><div class="sf-meta-value">{"Local Integration Disabled" if demo_mode else "External n8n node (not directly polled)"}</div></div>',
+                    f'<div><div class="sf-meta-label">Total DB Rows</div><div class="sf-meta-value sf-mono">{sum(physical.table_counts.values()) if physical.connected else 0}{" (synthetic)" if demo_mode else f" ({snapshot.total_excluded_records} excluded)"}</div></div>',
+                    '</div>',
+                    '</div>',
+                ]
+            ),
             unsafe_allow_html=True,
         )
+        if (not demo_mode) and backend_online and (not n8n_reachable) and health_detail:
+            st.warning(f"n8n Connectivity Diagnostic: {health_detail}")
 
     with c2:
         st.markdown("#### SQLite Table Row Counts (Raw vs. Validated)")
@@ -198,7 +220,7 @@ def render(
         else:
             st.error(f"Cannot inspect SQLite tables: {physical.error}")
 
-    st.markdown("#### Active Sensor Operating Thresholds (from `backend/config.py`)")
+    st.markdown("#### Active Sensor Operating Thresholds")
     thresh_df = pd.DataFrame(
         [
             {
@@ -262,18 +284,16 @@ def render(
     st.dataframe(matrix_df, width="stretch", hide_index=True)
 
     st.markdown(
-        f"""
-        <div class="sf-panel" style="margin-top:0.5rem;">
-            <div class="sf-panel-title">
-                <span>Security, Safety &amp; Budget Compliance</span>
-                {render_badge("normal", "₹0 Paid APIs")}
-            </div>
-            <div style="font-size:0.82rem;color:var(--sf-text-secondary);line-height:1.55;">
-                • API keys, webhook URLs, bearer tokens, and Wait resume URLs are <strong>never exposed</strong> in the UI.<br>
-                • Dashboard accesses SQLite in <strong>strict read-only mode</strong>; all writes route through FastAPI.<br>
-                • All machine actions are <strong>simulated</strong> — no real industrial hardware is connected.
-            </div>
-        </div>
-        """,
+        "".join(
+            [
+                '<div class="sf-panel" style="margin-top:0.5rem;">',
+                f'<div class="sf-panel-title"><span>Security &amp; Safety Governance</span>{render_badge("normal", "Read-Only Safeguards")}</div>',
+                '<div style="font-size:0.82rem;color:var(--sf-text-secondary);line-height:1.55;">',
+                '• API keys, webhook URLs, bearer tokens, and Wait resume URLs are <strong>never exposed</strong> in the UI.<br>',
+                '• Dashboard reads database records in <strong>strict read-only mode</strong>; all state changes require validated backend calls.<br>',
+                '• All machine actions are <strong>simulated</strong> — no real industrial hardware is connected.',
+                '</div></div>',
+            ]
+        ),
         unsafe_allow_html=True,
     )

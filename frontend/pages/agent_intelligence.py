@@ -37,28 +37,19 @@ def _agent_card(
     timestamp: str,
     summary: str,
     accent: str,
-    module_path: str,
 ) -> None:
     st.markdown(
-        f"""
-        <div class="sf-panel" style="border-top:3px solid {accent};height:100%;">
-            <div class="sf-panel-title">
-                <span>{escape_html(name)}</span>
-                {render_badge(status)}
-            </div>
-            <div style="font-size:0.75rem;color:var(--sf-accent-cyan);font-weight:600;margin-bottom:0.42rem;">
-                {escape_html(role)}
-            </div>
-            <div style="font-size:0.83rem;color:var(--sf-text-primary);line-height:1.45;margin-bottom:0.55rem;">
-                {escape_html(summary)}
-            </div>
-            <div style="font-size:0.71rem;color:var(--sf-text-muted);border-top:1px solid var(--sf-border);padding-top:0.42rem;line-height:1.55;">
-                Machine: <span class="sf-mono">{escape_html(machine_id)}</span> &nbsp;•&nbsp;
-                Last run: {escape_html(timestamp)}<br>
-                Module: <span class="sf-mono">{escape_html(module_path)}</span>
-            </div>
-        </div>
-        """,
+        "".join(
+            [
+                f'<div class="sf-panel" style="border-top:3px solid {accent};height:100%;">',
+                f'<div class="sf-panel-title"><span>{escape_html(name)}</span>{render_badge(status)}</div>',
+                f'<div style="font-size:0.75rem;color:var(--sf-accent-cyan);font-weight:600;margin-bottom:0.42rem;">{escape_html(role)}</div>',
+                f'<div style="font-size:0.83rem;color:var(--sf-text-primary);line-height:1.45;margin-bottom:0.55rem;">{escape_html(summary)}</div>',
+                f'<div style="font-size:0.71rem;color:var(--sf-text-muted);border-top:1px solid var(--sf-border);padding-top:0.42rem;line-height:1.5;">'
+                f'Machine: <span class="sf-mono">{escape_html(machine_id)}</span> &nbsp;•&nbsp; Last run: {escape_html(timestamp)}</div>',
+                f'</div>',
+            ]
+        ),
         unsafe_allow_html=True,
     )
 
@@ -70,8 +61,6 @@ def render(
 ) -> None:
     """Visualize the multi-agent orchestration pipeline and live execution summaries."""
     badges = render_badge("normal", "4 Deterministic Agents Active")
-    if demo_mode:
-        badges = f'{render_badge("warning", "DEMO MODE")}{badges}'
     render_page_header(
         title="Agent Intelligence & Orchestration",
         subtitle=(
@@ -130,18 +119,16 @@ def render(
             timestamp=format_timestamp(latest_anm["timestamp"]) if latest_anm is not None else "Never",
             summary=str(latest_anm["summary"]) if latest_anm is not None else "Awaiting first telemetry run.",
             accent=COLORS["normal"] if latest_anm is None else get_status_color(str(latest_anm["status"])),
-            module_path="backend/agents/monitoring_agent.py",
         )
     with r1c2:
         _agent_card(
             name="2. Predictive Intelligence Agent",
-            role="Transparent Rule-Based Failure Risk",
+            role="Rule-Based Failure Risk Scoring",
             status=str(latest_rsk["risk_level"]) if latest_rsk is not None else "unknown",
             machine_id=str(latest_rsk["machine_id"]) if latest_rsk is not None else "—",
             timestamp=format_timestamp(latest_rsk["timestamp"]) if latest_rsk is not None else "Never",
             summary=str(latest_rsk["summary"]) if latest_rsk is not None else "Awaiting first risk assessment.",
             accent=COLORS["warning"] if latest_rsk is None else get_status_color(str(latest_rsk["risk_level"])),
-            module_path="backend/agents/predictive_agent.py",
         )
 
     r2c1, r2c2 = st.columns(2)
@@ -154,7 +141,6 @@ def render(
             timestamp=format_timestamp(latest_dec["timestamp"]) if latest_dec is not None else "Never",
             summary=str(latest_dec["rationale"]) if latest_dec is not None else "Awaiting first rule evaluation.",
             accent=COLORS["accent_blue"],
-            module_path="backend/agents/decision_agent.py",
         )
     with r2c2:
         _agent_card(
@@ -165,7 +151,6 @@ def render(
             timestamp=format_timestamp(latest_exe["created_at"]) if latest_exe is not None else "Never",
             summary=str(latest_exe["message"]) if latest_exe is not None else "Awaiting first orchestration run.",
             accent=COLORS["accent_cyan"],
-            module_path="backend/agents/orchestration_agent.py",
         )
 
     st.markdown("---")
@@ -184,7 +169,7 @@ def render(
             api_client=api_client,
             default_machine_id="CNC-MILL-01",
             key_prefix="agents_sim",
-            title="Direct Pipeline Simulator (POST /agents/run)",
+            title="Direct Pipeline Simulator",
             demo_mode=demo_mode,
         )
         if st.session_state.get("agents_sim_last_run"):

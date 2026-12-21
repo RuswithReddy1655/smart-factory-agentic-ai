@@ -164,15 +164,10 @@ def render_n8n_automation_panel(
     """
     if demo_mode:
         st.markdown(
-            f"""
-            <div class="sf-panel-title" style="margin-top:0.1rem;">
-                <span>🔁 n8n Workflow Automation — Smart Factory Agentic AI Orchestration</span>
-                <span class="sf-header-actions">
-                    {render_badge("disabled", "n8n: Unavailable (Demo Mode)")}
-                    {render_badge("warning", "DEMO MODE")}
-                </span>
-            </div>
-            """,
+            f'<div class="sf-panel-title" style="margin-top:0.1rem;">'
+            f'<span>🔁 n8n Workflow Automation — Smart Factory Agentic AI Orchestration</span>'
+            f'<span class="sf-header-actions">{render_badge("disabled", "n8n: Unavailable (Demo)")}</span>'
+            f'</div>',
             unsafe_allow_html=True,
         )
         st.info(

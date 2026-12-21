@@ -37,8 +37,6 @@ def render(
     kpis = compute_overview_kpis(snapshot)
 
     header_badges: list[str] = []
-    if demo_mode:
-        header_badges.append(render_badge("warning", "DEMO MODE"))
     if kpis["factory_health_score"] is not None:
         score = kpis["factory_health_score"]
         state = "normal" if score >= 70 else "warning" if score >= 40 else "critical"
@@ -46,12 +44,8 @@ def render(
 
     render_page_header(
         title="Factory Operations Overview",
-        subtitle=(
-            "Synthetic demonstration view of asset health, active alerts, agent decisions, and approval readiness."
-            if demo_mode
-            else "Unified view of asset health, active alerts, agent decisions, and execution readiness from SQLite."
-        ),
-        eyebrow="COMMAND OVERVIEW",
+        subtitle="Real-time view of machine health, active alerts, agent decisions, and pending approvals.",
+        eyebrow="COMMAND CENTER",
         right_html="".join(header_badges),
     )
 
@@ -93,7 +87,7 @@ def render(
             "⚠️",
         )
     with c7:
-        render_kpi_card("Average Risk Score", avg_risk_display, "Mean of risk_assessments", avg_risk_accent, "🧠")
+        render_kpi_card("Average Risk Score", avg_risk_display, "Mean across assessments", avg_risk_accent, "🧠")
     with c8:
         render_kpi_card(
             "Pending Approvals",
@@ -246,7 +240,7 @@ def render(
             api_client=api_client,
             default_machine_id="CNC-MILL-01",
             key_prefix="overview_sim",
-            title="Quick Scenario Simulator — Run Multi-Agent Pipeline",
+            title="Scenario Simulator",
             compact=True,
             demo_mode=demo_mode,
         )

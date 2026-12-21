@@ -19,12 +19,21 @@ NAV_ITEMS = [
 ]
 
 
-def _render_compact_badge(status: str, label: str) -> str:
-    """Render a compact status pill optimized for narrow sidebar rows."""
-    return render_badge(status, label).replace(
+def _render_compact_badge(status: str, label: str, title: str = "") -> str:
+    """Render a compact status pill that never overflows narrow sidebar rows."""
+    badge = render_badge(status, label).replace(
         'class="sf-badge"',
         'class="sf-badge sf-badge-compact"',
     )
+    if title:
+        badge = badge.replace("<span ", f'<span title="{escape_html(title)}" ', 1)
+    return badge
+
+
+def _render_html(html: str) -> None:
+    """Render HTML as a flat single stream so CommonMark never creates raw code blocks."""
+    cleaned = "".join(line.strip() for line in html.splitlines() if line.strip())
+    st.markdown(cleaned, unsafe_allow_html=True)
 
 
 def render_sidebar(
@@ -40,36 +49,28 @@ def render_sidebar(
     label_to_key = {label: key for key, label in NAV_ITEMS}
     labels = [label for _, label in NAV_ITEMS]
 
-    # Migrate any previously stored double-spaced nav label cleanly
-    if "selected_nav_label" in st.session_state and st.session_state["selected_nav_label"] not in label_to_key:
-        st.session_state["selected_nav_label"] = labels[0]
-    if "selected_nav_label" not in st.session_state:
+    if "selected_nav_label" not in st.session_state or st.session_state["selected_nav_label"] not in label_to_key:
         st.session_state["selected_nav_label"] = labels[0]
     if "ui_theme" not in st.session_state:
         st.session_state["ui_theme"] = "dark"
 
     with st.sidebar:
         demo_pill = (
-            f'<div class="sf-sb-demo-pill">{_render_compact_badge("warning", "DEMO MODE • Synthetic")}</div>'
+            f'<div class="sf-sb-demo-pill">{_render_compact_badge("warning", "PUBLIC DEMO MODE", "Synthetic data only; live backend disabled")}</div>'
             if demo_mode
             else ""
         )
-        st.markdown(
-            f"""
-            <div class="sf-sb-brand">
-                <div class="sf-sb-brand-row">
-                    <div class="sf-sb-logo" style="background:{COLORS['accent_blue']};">⚡</div>
-                    <div class="sf-sb-brand-text">
-                        <div class="sf-sb-title">Smart Factory AI</div>
-                        <div class="sf-sb-subtitle">
-                            {'Public Demo Sandbox' if demo_mode else 'Operations Platform'}
-                        </div>
-                    </div>
-                </div>
-                {demo_pill}
-            </div>
-            """,
-            unsafe_allow_html=True,
+        _render_html(
+            f'<div class="sf-sb-brand">'
+            f'<div class="sf-sb-brand-row">'
+            f'<div class="sf-sb-logo" style="background:{COLORS["accent_blue"]};">⚡</div>'
+            f'<div class="sf-sb-brand-text">'
+            f'<div class="sf-sb-title">Smart Factory AI</div>'
+            f'<div class="sf-sb-subtitle">{"Synthetic Sandbox" if demo_mode else "Operations Platform"}</div>'
+            f'</div>'
+            f'</div>'
+            f'{demo_pill}'
+            f'</div>'
         )
 
         st.markdown('<div class="sf-sb-section">Workspace</div>', unsafe_allow_html=True)
@@ -82,26 +83,23 @@ def render_sidebar(
         )
 
         if pending_count > 0:
-            st.markdown(
-                f"""
-                <div class="sf-sb-alert">
-                    <span>Pending Approvals</span>
-                    <span class="sf-mono sf-sb-alert-count" style="color:{COLORS['critical']};">{pending_count}</span>
-                </div>
-                """,
-                unsafe_allow_html=True,
+            _render_html(
+                f'<div class="sf-sb-alert">'
+                f'<span>Pending Approvals</span>'
+                f'<span class="sf-mono sf-sb-alert-count" style="color:{COLORS["critical"]};">{pending_count}</span>'
+                f'</div>'
             )
 
         if demo_mode:
-            backend_badge = _render_compact_badge("disabled", "Disabled in Public Demo")
-            db_badge = _render_compact_badge("pending", "Synthetic Demo Data")
-            n8n_slack_row = (
-                f'<div class="sf-conn-row">'
-                f'<span class="sf-conn-label">n8n / Slack</span>'
-                f'{_render_compact_badge("disabled", "Disabled in Public Demo")}'
-                f'</div>'
+            status_rows = (
+                f'<div class="sf-conn-row"><span class="sf-conn-label">Application</span>{_render_compact_badge("online", "Online")}</div>'
+                f'<div class="sf-conn-row"><span class="sf-conn-label">Data Source</span>{_render_compact_badge("pending", "Synthetic", "Synthetic Demo Data")}</div>'
+                f'<div class="sf-conn-row"><span class="sf-conn-label">FastAPI</span>{_render_compact_badge("disabled", "Disabled", "Local Integration Disabled")}</div>'
+                f'<div class="sf-conn-row"><span class="sf-conn-label">SQLite</span>{_render_compact_badge("disabled", "Not Connected", "Private Database Not Connected")}</div>'
+                f'<div class="sf-conn-row"><span class="sf-conn-label">n8n / Slack</span>{_render_compact_badge("disabled", "Disabled", "Local Integration Disabled")}</div>'
+                f'<div class="sf-conn-row"><span class="sf-conn-label">Actions</span>{_render_compact_badge("warning", "Sim Only", "Simulation Only")}</div>'
             )
-            endpoint_caption = "Demo Mode Active • No external APIs"
+            footer_note = '<div class="sf-conn-url">Public Demo – Local Integrations Disabled</div>'
         else:
             backend_badge = _render_compact_badge(
                 "online" if backend_online else "offline",
@@ -111,37 +109,29 @@ def render_sidebar(
                 "connected" if db_connected else "unavailable",
                 "Connected" if db_connected else "Offline",
             )
-            n8n_slack_row = ""
-            endpoint_caption = api_url
+            status_rows = (
+                f'<div class="sf-conn-row"><span class="sf-conn-label">Application</span>{_render_compact_badge("online", "Online")}</div>'
+                f'<div class="sf-conn-row"><span class="sf-conn-label">FastAPI</span>{backend_badge}</div>'
+                f'<div class="sf-conn-row"><span class="sf-conn-label">SQLite</span>{db_badge}</div>'
+            )
+            footer_note = ""
 
-        st.markdown(
-            f"""
-            <div class="sf-conn-box">
-                <div class="sf-sb-section" style="margin:0 0 0.22rem 0;">{'System Status • Demo Mode Active' if demo_mode else 'System Status'}</div>
-                <div class="sf-conn-row">
-                    <span class="sf-conn-label">FastAPI</span>
-                    {backend_badge}
-                </div>
-                <div class="sf-conn-row">
-                    <span class="sf-conn-label">SQLite</span>
-                    {db_badge}
-                </div>
-                {n8n_slack_row}
-                <div class="sf-conn-row sf-conn-divider">
-                    <span class="sf-conn-label">Last Refresh</span>
-                    <span class="sf-mono sf-conn-time">{escape_html(last_refresh)}</span>
-                </div>
-                <div class="sf-conn-url" title="{escape_html(endpoint_caption)}">
-                    {escape_html(endpoint_caption)}
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
+        _render_html(
+            f'<div class="sf-conn-box">'
+            f'<div class="sf-sb-section" style="margin:0 0 0.3rem 0;padding:0;">System Status</div>'
+            f'{status_rows}'
+            f'<div class="sf-conn-row sf-conn-divider">'
+            f'<span class="sf-conn-label">Last Refresh</span>'
+            f'<span class="sf-mono sf-conn-time">{escape_html(last_refresh)}</span>'
+            f'</div>'
+            f'{footer_note}'
+            f'</div>'
         )
 
         c_ref, c_thm = st.columns([1.15, 1.0], gap="small")
         with c_ref:
             if st.button("🔄 Refresh", width="stretch", key="sidebar_refresh_btn"):
+                st.session_state["_force_health_refresh"] = True
                 st.rerun()
         with c_thm:
             is_dark = get_active_theme() == "dark"
@@ -149,16 +139,13 @@ def render_sidebar(
                 st.session_state["ui_theme"] = "light" if is_dark else "dark"
                 st.rerun()
 
-        st.markdown(
-            """
-            <div class="sf-safety-box">
-                <div class="sf-safety-title">Simulation Safety Mode</div>
-                <div class="sf-safety-text">
-                    All machine actions are simulated. Critical decisions require explicit human approval.
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
+        _render_html(
+            '<div class="sf-safety-box">'
+            '<div class="sf-safety-title">Simulation Safety Mode</div>'
+            '<div class="sf-safety-text">'
+            'All machine actions are simulated. Critical decisions require explicit human approval.'
+            '</div>'
+            '</div>'
         )
 
     return label_to_key.get(selected_label, "overview")

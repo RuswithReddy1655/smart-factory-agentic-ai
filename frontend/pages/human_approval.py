@@ -240,43 +240,38 @@ def _open_confirmation_dialog(
 
                 if res.ok and res.data:
                     data = res.data
+                    st.session_state["last_approval_api_response"] = data
                     sync_st = data.get("n8n_sync_status")
-                    sync_msg = data.get("n8n_sync_message") or ""
                     n8n_resumed = bool(data.get("n8n_resumed"))
-                    exec_st = data.get("status", "unknown")
 
                     if sync_st in {"sync_failed", "expired"}:
                         st.session_state["approval_feedback"] = (
                             "error",
-                            f"⚠️ **Approval Status:** `{exec_st}` saved in SQLite — "
-                            f"**BUT n8n Wait node did NOT resume (`{sync_st}`):** {sync_msg}",
-                            data,
+                            "Action reviewed and recorded, but workflow synchronization did NOT resume. "
+                            "Check System Settings for workflow diagnostics.",
                         )
                     elif sync_st == "unlinked":
                         st.session_state["approval_feedback"] = (
-                            "warning",
-                            f"ℹ️ **Approval Status:** `{exec_st}` saved in SQLite. "
-                            f"**n8n Workflow Sync:** Not linked (no Wait callback registered for `{action_id}`).",
-                            data,
+                            "info",
+                            "Action reviewed and recorded successfully. "
+                            "Workflow synchronization is not currently linked.",
                         )
                     elif n8n_resumed:
+                        outcome_verb = "approved and executed in simulation" if data.get("executed") else "rejected and recorded"
                         st.session_state["approval_feedback"] = (
                             "success",
-                            f"✅ **Approval Status:** `{exec_st}` • **n8n Sync:** `{sync_st}` • "
-                            f"**Execution:** `{'executed' if data.get('executed') else 'blocked'}` — {sync_msg}",
-                            data,
+                            f"Action {outcome_verb} successfully. Workflow synchronization completed.",
                         )
                     else:
                         st.session_state["approval_feedback"] = (
                             "warning",
-                            f"**Approval Status:** `{exec_st}` • **n8n Sync:** `{sync_st}` — {sync_msg or data.get('message', '')}",
-                            data,
+                            "Action reviewed and recorded. Workflow synchronization is pending or already completed.",
                         )
                 else:
+                    st.session_state["last_approval_api_response"] = res.data
                     st.session_state["approval_feedback"] = (
                         "error",
-                        f"Backend rejected the request (HTTP {res.status_code or 'unreachable'}): {res.error}",
-                        res.data,
+                        f"Unable to process review request: {res.error or 'Backend unreachable.'}",
                     )
             finally:
                 _clear_dialog_state()
@@ -313,17 +308,17 @@ def _render_reviewed_history(snapshot: DatabaseSnapshot) -> None:
             "decision_type",
             "status",
             "executed",
-            "workflow_sync_status",
             "reviewed_by",
+            "workflow_sync_status",
             "review_note",
             "reviewed_at",
         ]
     ].head(25).copy()
     display["decision_type"] = display["decision_type"].apply(format_status_label)
     display["status"] = display["status"].apply(format_status_label)
-    display["executed"] = display["executed"].apply(lambda v: "Yes" if v else "No")
-    display["workflow_sync_status"] = display["workflow_sync_status"].fillna("unlinked").apply(format_status_label)
+    display["executed"] = display["executed"].apply(lambda v: "Executed (Sim)" if v else "Not Executed")
     display["reviewed_by"] = display["reviewed_by"].fillna("—")
+    display["workflow_sync_status"] = display["workflow_sync_status"].fillna("unlinked").apply(format_status_label)
     display["review_note"] = display["review_note"].fillna("").replace("", "—")
     display["reviewed_at"] = display["reviewed_at"].apply(format_timestamp)
     display.columns = [
@@ -331,13 +326,28 @@ def _render_reviewed_history(snapshot: DatabaseSnapshot) -> None:
         "Machine ID",
         "Decision",
         "Review Outcome",
-        "Executed",
-        "n8n Sync Status",
+        "Execution Status",
         "Reviewer",
+        "Workflow Sync",
         "Review Note",
-        "Reviewed (UTC)",
+        "Reviewed Date",
     ]
-    st.dataframe(display, width="stretch", hide_index=True)
+    st.dataframe(
+        display,
+        width="stretch",
+        hide_index=True,
+        column_config={
+            "Action ID": st.column_config.TextColumn(width="small"),
+            "Machine ID": st.column_config.TextColumn(width="small"),
+            "Decision": st.column_config.TextColumn(width="medium"),
+            "Review Outcome": st.column_config.TextColumn(width="medium"),
+            "Execution Status": st.column_config.TextColumn(width="small"),
+            "Reviewer": st.column_config.TextColumn(width="small"),
+            "Workflow Sync": st.column_config.TextColumn(width="medium"),
+            "Review Note": st.column_config.TextColumn(width="large"),
+            "Reviewed Date": st.column_config.TextColumn(width="medium"),
+        },
+    )
 
 
 def render(
@@ -357,13 +367,11 @@ def render(
         "critical" if not pending_df.empty else "normal",
         f"{len(pending_df)} Pending" if not pending_df.empty else "Queue Clear",
     )
-    if demo_mode:
-        right_badges = f'{render_badge("warning", "DEMO MODE")}{right_badges}'
 
     render_page_header(
         title="Human Approval Center",
         subtitle=(
-            "Simulated pending, approved, and rejected examples. Real backend approval and rejection actions are disabled in Public Demo Mode."
+            "Simulated pending, approved, and rejected examples. Real backend approval and rejection actions remain disabled in public mode."
             if demo_mode
             else "Critical actions remain blocked until n8n Wait registration completes (or standalone mode) and an operator confirms review."
         ),
@@ -372,16 +380,17 @@ def render(
     )
 
     if demo_mode:
-        st.info(
-            "🧪 **PUBLIC DEMO MODE ACTIVE:** FastAPI, n8n, and Slack are disabled in Public Demo. "
-            "Real `Approve Action` / `Reject Action` buttons are disabled. "
-            "Examples below use the synthetic demo dataset only."
-        )
-        if st.button("↺ Reset Demo Approval Queue", key="btn_reset_demo_queue"):
-            from frontend.utils.demo_data import reset_session_demo_snapshot
+        c_note, c_rst = st.columns([3.8, 1.2])
+        with c_note:
+            st.caption(
+                "Real `Approve Action` / `Reject Action` buttons are disabled. Preview controls below update temporary browser session state only."
+            )
+        with c_rst:
+            if st.button("↺ Reset Demo Queue", width="stretch", key="btn_reset_demo_queue"):
+                from frontend.utils.demo_data import reset_session_demo_snapshot
 
-            reset_session_demo_snapshot()
-            st.rerun()
+                reset_session_demo_snapshot()
+                st.rerun()
     elif not backend_online:
         st.error(
             "⚠️ **FastAPI backend is offline.** Approval and rejection actions are disabled until "
@@ -390,16 +399,15 @@ def render(
 
     last_feedback = st.session_state.pop("approval_feedback", None)
     if last_feedback:
-        kind, msg, payload = last_feedback
+        kind, msg = last_feedback[0], last_feedback[1]
         if kind == "success":
             st.success(msg)
+        elif kind == "info":
+            st.info(msg)
         elif kind == "warning":
             st.warning(msg)
         else:
             st.error(msg)
-        if payload:
-            with st.expander("Backend API Response"):
-                st.json(payload)
 
     execs = snapshot.executions
     total_approved = int((execs["status"] == "approved_and_executed").sum()) if not execs.empty else 0
@@ -424,9 +432,8 @@ def render(
 
     if pending_df.empty:
         render_empty_state(
-            "No pending approvals",
-            "All critical actions have been reviewed or none have been triggered. "
-            "Run a 'critical' scenario in Overview or Agent Intelligence to test the approval gate.",
+            "No pending critical actions",
+            "All critical actions have been reviewed or no pending approvals are in the queue.",
         )
         _render_reviewed_history(snapshot)
         return
@@ -529,42 +536,35 @@ def render(
         )
 
         st.markdown(
-            f"""
-            <div class="sf-panel" style="border-left:4px solid {COLORS['critical']};">
-                <div class="sf-panel-title">
-                    <span>
-                        <span class="sf-mono" style="color:var(--sf-accent-cyan);">{escape_html(action_id)}</span>
-                        &nbsp;•&nbsp; <span class="sf-mono">{escape_html(machine_id)}</span>
-                    </span>
-                    <span class="sf-header-actions">
-                        {render_badge(priority, f"Priority: {priority.upper()}")}
-                        {render_badge("pending_approval", "Approval: Pending")}
-                        {readiness_badge}
-                        {sync_badge}
-                        {exec_badge}
-                    </span>
-                </div>
-                <div style="font-size:0.69rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--sf-accent-cyan);font-weight:700;margin-bottom:0.18rem;">
-                    Rule-Based Official Assessment &amp; Decision
-                </div>
-                <div style="font-size:0.93rem;font-weight:650;color:var(--sf-text-primary);margin-bottom:0.5rem;">
-                    {escape_html(recommended)}
-                </div>
-                <div class="sf-meta-grid" style="margin-bottom:0.5rem;">
-                    <div><div class="sf-meta-label">Risk Score</div><div class="sf-meta-value">{risk_html}</div></div>
-                    <div><div class="sf-meta-label">Human Approval Status</div><div class="sf-meta-value" style="color:{COLORS['warning']};">{'Pending (Mandatory)' if req_approval else 'Not Required'}</div></div>
-                    <div><div class="sf-meta-label">Trigger Correlation</div><div class="sf-meta-value sf-mono">{escape_html(trigger_id_txt)}</div></div>
-                    <div><div class="sf-meta-label">Created (UTC)</div><div class="sf-meta-value sf-mono">{escape_html(created_ts)}</div></div>
-                </div>
-                <div style="font-size:0.8rem;color:var(--sf-text-secondary);margin-bottom:0.42rem;">
-                    <strong style="color:var(--sf-text-primary);">Decision Rationale:</strong> {escape_html(rationale)}
-                </div>
-                <div style="display:flex;flex-wrap:wrap;gap:0.35rem;align-items:center;">
-                    <span style="font-size:0.72rem;color:var(--sf-text-muted);">Matched Rules:</span>
-                    {rules_html}
-                </div>
-            </div>
-            """,
+            "".join(
+                [
+                    f'<div class="sf-panel" style="border-left:4px solid {COLORS["critical"]};">',
+                    f'<div class="sf-panel-title" style="margin-bottom:0.25rem;">',
+                    f'<span><span class="sf-mono" style="color:var(--sf-accent-cyan);">{escape_html(action_id)}</span>'
+                    f' &nbsp;•&nbsp; <span class="sf-mono">{escape_html(machine_id)}</span></span>',
+                    f'{render_badge(priority, f"Priority: {priority.upper()}")}',
+                    f'</div>',
+                    f'<div class="sf-badge-group">',
+                    f'{render_badge("pending_approval", "Approval: Pending")}',
+                    f'{readiness_badge}',
+                    f'{sync_badge}',
+                    f'{exec_badge}',
+                    f'</div>',
+                    f'<div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--sf-accent-cyan);font-weight:700;margin-bottom:0.18rem;">Rule-Based Official Assessment &amp; Decision</div>',
+                    f'<div style="font-size:0.93rem;font-weight:650;color:var(--sf-text-primary);margin-bottom:0.55rem;">{escape_html(recommended)}</div>',
+                    f'<div class="sf-meta-grid" style="margin-bottom:0.55rem;">',
+                    f'<div><div class="sf-meta-label">Risk Score</div><div class="sf-meta-value">{risk_html}</div></div>',
+                    f'<div><div class="sf-meta-label">Human Approval Status</div><div class="sf-meta-value" style="color:{COLORS["warning"]};">{"Pending (Mandatory)" if req_approval else "Not Required"}</div></div>',
+                    f'<div><div class="sf-meta-label">Trigger Correlation</div><div class="sf-meta-value sf-mono">{escape_html(trigger_id_txt)}</div></div>',
+                    f'<div><div class="sf-meta-label">Created (UTC)</div><div class="sf-meta-value sf-mono">{escape_html(created_ts)}</div></div>',
+                    f'</div>',
+                    f'<div style="font-size:0.8rem;color:var(--sf-text-secondary);margin-bottom:0.45rem;line-height:1.45;">'
+                    f'<strong style="color:var(--sf-text-primary);">Decision Rationale:</strong> {escape_html(rationale)}</div>',
+                    f'<div style="display:flex;flex-wrap:wrap;gap:0.35rem;align-items:center;">'
+                    f'<span style="font-size:0.72rem;color:var(--sf-text-muted);">Matched Rules:</span>{rules_html}</div>',
+                    f'</div>',
+                ]
+            ),
             unsafe_allow_html=True,
         )
         if sync_err_txt:

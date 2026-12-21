@@ -28,14 +28,9 @@ from frontend.utils.formatting import (
 def render(snapshot: DatabaseSnapshot, demo_mode: bool = False) -> None:
     """Display full execution history, search, filters, status charts, and detail inspector."""
     render_page_header(
-        title="Execution History & Audit Trail",
-        subtitle=(
-            "Synthetic demonstration execution history and simulated operator decisions."
-            if demo_mode
-            else "Searchable record of simulated executions, human approvals, rejections, and immutable audit events."
-        ),
+        title="Execution History",
+        subtitle="Searchable record of operator approvals, rejections, automated actions, and audit events.",
         eyebrow="GOVERNANCE & TRACEABILITY",
-        right_html=render_badge("warning", "DEMO MODE") if demo_mode else "",
     )
 
     if not snapshot.connected:
@@ -209,7 +204,7 @@ def render(snapshot: DatabaseSnapshot, demo_mode: bool = False) -> None:
         )
 
     # Audit Logs viewer
-    st.markdown("#### Immutable Audit Log (`audit_logs`)")
+    st.markdown("#### Audit Log")
     logs = snapshot.audit_logs
     if logs.empty:
         st.info("No audit log entries recorded yet.")

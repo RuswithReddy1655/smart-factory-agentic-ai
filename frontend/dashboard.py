@@ -11,6 +11,7 @@ Run in isolated Public Demo Mode (Streamlit Community Cloud safe — no DB/API/s
 from __future__ import annotations
 
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -47,6 +48,30 @@ from frontend.utils.demo_data import (
 )
 
 
+HEALTH_CACHE_TTL_SECONDS = 5.0
+
+
+def _get_cached_health(api_client: FactoryAPIClient, api_base_url: str):
+    """Cache local /health probes briefly to avoid redundant requests across widget reruns."""
+    force_refresh = bool(st.session_state.pop("_force_health_refresh", False))
+    cache = st.session_state.get("_health_cache")
+    now = time.monotonic()
+    if (
+        not force_refresh
+        and isinstance(cache, dict)
+        and cache.get("url") == api_base_url
+        and (now - float(cache.get("checked_at", 0.0))) < HEALTH_CACHE_TTL_SECONDS
+    ):
+        return cache["result"]
+    result = api_client.health()
+    st.session_state["_health_cache"] = {
+        "url": api_base_url,
+        "checked_at": now,
+        "result": result,
+    }
+    return result
+
+
 def main() -> None:
     demo_mode = is_demo_mode()
 
@@ -77,7 +102,7 @@ def main() -> None:
         api_client = FactoryAPIClient(base_url=api_base_url)
         data_loader = FactoryDataLoader(db_path=DEFAULT_DB_PATH)
 
-        health_result = api_client.health()
+        health_result = _get_cached_health(api_client, api_base_url)
         backend_online = health_result.ok
         health_data = health_result.data if health_result.ok else None
         health_error = health_result.error
@@ -103,14 +128,8 @@ def main() -> None:
 
     if demo_mode:
         st.info(
-            "🧪 **PUBLIC DEMO MODE — Synthetic Sample Data Only.** "
-            "Local SQLite database, FastAPI backend, NVIDIA Nemotron API, n8n workflows, and Slack "
-            "notifications are disabled. No real machine actions or approvals can be executed."
-        )
-    elif not backend_online and page != "settings":
-        st.warning(
-            f"⚠️ FastAPI backend at `{api_base_url}` is unreachable ({health_error}). "
-            "Read-only historical telemetry from SQLite is still visible, but simulations and approvals are disabled."
+            "**PUBLIC DEMO MODE** — Synthetic Sample Data Only. "
+            "Live backend, database, AI, n8n, and Slack actions are disabled."
         )
 
     if page == "overview":

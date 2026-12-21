@@ -381,8 +381,12 @@ class TestDashboardAIIntegration(unittest.TestCase):
             self.assertFalse(at.exception, f"Exception rendering {target}: {at.exception}")
             if target == "System Settings":
                 self.assertIn("OFFLINE", " ".join(m.value for m in at.markdown))
+                self.assertTrue(len(at.warning) >= 1)
+            elif target == "Human Approval":
+                self.assertTrue(len(at.error) >= 1)
             else:
-                self.assertTrue(len(at.warning) >= 1 or len(at.error) >= 1)
+                # No global top FastAPI offline warning on non-settings pages; sidebar shows Offline accurately
+                self.assertIn("Offline", " ".join(m.value for m in at.sidebar.markdown))
 
     def test_streamlit_pages_render_with_populated_ai_history_and_filters(self) -> None:
         from unittest.mock import patch

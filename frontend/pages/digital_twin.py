@@ -30,8 +30,6 @@ def render(
 ) -> None:
     """Render 2D factory floor layout and simulated CNC Digital Twin synced to SQLite telemetry."""
     right_badges = render_badge("pending", "Omniverse 3D: Planned (Offline)")
-    if demo_mode:
-        right_badges = f'{render_badge("warning", "DEMO MODE")}{right_badges}'
     render_page_header(
         title="Digital Twin — 2D Factory Floor & CNC Asset",
         subtitle=(

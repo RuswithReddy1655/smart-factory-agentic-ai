@@ -153,13 +153,8 @@ def render(snapshot: DatabaseSnapshot, demo_mode: bool = False) -> None:
     """Display transparent rule-based risk assessments from PredictiveAgent."""
     render_page_header(
         title="Predictive Maintenance",
-        subtitle=(
-            "Sample rule-based failure risk assessments and synthetic advisory examples (no live NVIDIA API calls)."
-            if demo_mode
-            else "Authoritative failure risk scores (0–100) from backend/agents/predictive_agent.py with advisory NVIDIA Nemotron insights."
-        ),
+        subtitle="Rule-based equipment failure risk scores (0–100) paired with optional AI maintenance advisory.",
         eyebrow="RISK INTELLIGENCE",
-        right_html=render_badge("warning", "DEMO MODE") if demo_mode else "",
     )
 
     if not snapshot.connected:
@@ -233,8 +228,7 @@ def render(snapshot: DatabaseSnapshot, demo_mode: bool = False) -> None:
                 key="pred_breakdown_chart",
             )
             st.caption(
-                "Displayed directly from SQLite `risk_assessments.score_breakdown_json` produced by `PredictiveAgent` "
-                "(no duplicate scoring logic in the frontend)."
+                "Deterministic score contribution breakdown computed from temperature, vibration, RPM, and compound anomaly rules."
             )
 
     # Recommendations + Risk History

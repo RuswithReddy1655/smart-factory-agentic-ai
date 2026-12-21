@@ -52,13 +52,8 @@ def render(
     """Render live telemetry monitoring for stored machines."""
     render_page_header(
         title="Machine Monitoring",
-        subtitle=(
-            "Synthetic temperature, vibration, and RPM trends with active operating thresholds."
-            if demo_mode
-            else "Real-time temperature, vibration, and RPM trends with active thresholds from SQLite sensor_readings."
-        ),
+        subtitle="Temperature, vibration, and RPM trends with live operating threshold limits.",
         eyebrow="TELEMETRY & SCADA",
-        right_html=render_badge("warning", "DEMO MODE") if demo_mode else "",
     )
 
     if not snapshot.connected:

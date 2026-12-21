@@ -70,14 +70,21 @@ class TestPublicDemoModeIsolation(unittest.TestCase):
             at.run()
             self.assertFalse(at.exception)
 
-            # Sidebar shows clear DEMO MODE badge & zero localhost URLs
+            # Sidebar shows ONE clear PUBLIC DEMO MODE pill & exact status labels, zero localhost URLs
             sidebar_md = " ".join(m.value for m in at.sidebar.markdown)
-            self.assertIn("DEMO MODE", sidebar_md)
-            self.assertIn("Demo Mode Active", sidebar_md)
-            self.assertIn("Disabled in Public Demo", sidebar_md)
+            self.assertIn("PUBLIC DEMO MODE", sidebar_md)
+            self.assertIn("Public Demo – Local Integrations Disabled", sidebar_md)
+            self.assertIn("Local Integration Disabled", sidebar_md)
             self.assertIn("Synthetic Demo Data", sidebar_md)
+            self.assertIn("Private Database Not Connected", sidebar_md)
+            self.assertIn("Simulation Only", sidebar_md)
             self.assertNotIn("127.0.0.1:8000", sidebar_md)
             self.assertNotIn("localhost", sidebar_md.lower())
+
+            # Global transparency notice shown once at app level
+            top_info = " ".join(i.value for i in at.info)
+            self.assertIn("PUBLIC DEMO MODE", top_info)
+            self.assertIn("Synthetic Sample Data Only", top_info)
 
             options = list(at.sidebar.radio[0].options)
             self.assertEqual(len(options), 8)
@@ -88,7 +95,8 @@ class TestPublicDemoModeIsolation(unittest.TestCase):
                 all_md = " ".join(m.value for m in at.markdown)
                 all_err = " ".join(e.value for e in at.error)
                 all_warn = " ".join(w.value for w in at.warning)
-                self.assertIn("DEMO MODE", all_md, f"Missing DEMO MODE header on {opt}")
+                # Verify no repeated per-page DEMO MODE header pills
+                self.assertNotIn(">DEMO MODE<", all_md, f"Duplicate DEMO MODE badge on {opt}")
                 self.assertNotIn("FastAPI backend is offline", all_err, f"Misleading offline error on {opt}")
                 self.assertNotIn("FastAPI backend is offline", all_warn, f"Misleading offline warning on {opt}")
                 self.assertNotIn("127.0.0.1:8000", all_md, f"Localhost URL leaked on {opt}")
@@ -104,7 +112,7 @@ class TestPublicDemoModeIsolation(unittest.TestCase):
                 elif "Agent Intelligence" in opt:
                     self.assertTrue(next(b for b in at.button if b.key == "agents_sim_run_btn").disabled)
                     self.assertTrue(next(b for b in at.button if b.key == "agents_n8n_trigger_btn").disabled)
-                    self.assertIn("Unavailable (Demo Mode)", all_md)
+                    self.assertIn("Unavailable (Demo)", all_md)
                     self.assertIn("UNAVAILABLE (DEMO)", all_md)
                 elif "Human Approval" in opt:
                     # Real Approve/Reject buttons MUST be disabled in demo mode
@@ -136,8 +144,8 @@ class TestPublicDemoModeIsolation(unittest.TestCase):
                     self.assertTrue(next(b for b in at.button if b.key == "settings_reset_url").disabled)
                     self.assertIn("DEMO (DISABLED)", all_md)
                     self.assertIn("SYNTHETIC DEMO", all_md)
-                    self.assertIn("Disabled in Public Demo", all_md)
-                    self.assertIn("Synthetic Demo Data", all_md)
+                    self.assertIn("Local Integration Disabled", all_md)
+                    self.assertIn("Private Database Not Connected", all_md)
                     self.assertNotIn("smart_factory.db", all_md)
                     for df_el in at.dataframe:
                         self.assertNotIn("127.0.0.1:8000", df_el.value.to_string())
@@ -169,7 +177,7 @@ class TestPublicDemoModeIsolation(unittest.TestCase):
             at = AppTest.from_file(DASHBOARD_PATH, default_timeout=25)
             at.run()
             self.assertFalse(at.exception)
-            self.assertIn("DEMO MODE", " ".join(m.value for m in at.sidebar.markdown))
+            self.assertIn("PUBLIC DEMO MODE", " ".join(m.value for m in at.sidebar.markdown))
             for opt in at.sidebar.radio[0].options:
                 at.sidebar.radio[0].set_value(opt).run()
                 self.assertFalse(at.exception, f"Cloud auto-demo failed on {opt}: {at.exception}")
@@ -193,6 +201,75 @@ class TestPublicDemoModeIsolation(unittest.TestCase):
             patch("frontend.utils.demo_data._STREAMLIT_CLOUD_MOUNT", Path("/nonexistent/local_only")),
         ):
             self.assertTrue(is_demo_mode())
+
+    def test_local_mode_status_matrix_and_health_caching(self) -> None:
+        import tempfile
+        from unittest.mock import MagicMock
+
+        from backend.database import Database
+        from frontend.utils.api_client import APIResult
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            real_db = Path(tmpdir) / "local_ok.db"
+            Database(db_path=real_db)
+            missing_db = Path(tmpdir) / "does_not_exist.db"
+
+            # Scenario 3 & 5: Local mode with FastAPI ONLINE + SQLite CONNECTED
+            online_client = MagicMock()
+            online_client.health.return_value = APIResult(
+                ok=True, status_code=200, data={"status": "ok", "version": "0.1.0", "service": "Smart Factory API"}
+            )
+            online_client.get_workflow_status.return_value = APIResult(
+                ok=True, status_code=200, data={"n8n_reachable": True, "webhook_configured": True, "pending_waits": 0}
+            )
+            with (
+                patch.dict(os.environ, {"DEMO_MODE": "false"}, clear=False),
+                patch("frontend.utils.demo_data._STREAMLIT_CLOUD_MOUNT", Path("/nonexistent/local_only")),
+                patch("backend.config.DEFAULT_DB_PATH", real_db),
+                patch("frontend.utils.api_client.FactoryAPIClient", return_value=online_client),
+            ):
+                at = AppTest.from_file(DASHBOARD_PATH, default_timeout=25)
+                at.run()
+                self.assertFalse(at.exception)
+                sb = " ".join(m.value for m in at.sidebar.markdown)
+                self.assertIn("Online", sb)
+                self.assertIn("Connected", sb)
+                self.assertEqual(online_client.health.call_count, 1)
+
+                # Navigating within cache TTL does NOT spam /health
+                settings_opt = next(o for o in at.sidebar.radio[0].options if "System Settings" in o)
+                at.sidebar.radio[0].set_value(settings_opt).run()
+                self.assertEqual(online_client.health.call_count, 1)
+                self.assertIn("ONLINE", " ".join(m.value for m in at.markdown))
+                self.assertIn("CONNECTED", " ".join(m.value for m in at.markdown))
+
+                # Manual Refresh forces a fresh /health check
+                next(b for b in at.sidebar.button if b.key == "sidebar_refresh_btn").click().run()
+                self.assertEqual(online_client.health.call_count, 2)
+
+            # Scenario 4 & 6: Local mode with FastAPI OFFLINE + SQLite MISSING
+            offline_client = MagicMock()
+            offline_client.health.return_value = APIResult(
+                ok=False, status_code=None, error="Connection refused"
+            )
+            with (
+                patch.dict(os.environ, {"DEMO_MODE": "false"}, clear=False),
+                patch("frontend.utils.demo_data._STREAMLIT_CLOUD_MOUNT", Path("/nonexistent/local_only")),
+                patch("backend.config.DEFAULT_DB_PATH", missing_db),
+                patch("frontend.utils.api_client.FactoryAPIClient", return_value=offline_client),
+            ):
+                at2 = AppTest.from_file(DASHBOARD_PATH, default_timeout=25)
+                at2.run()
+                self.assertFalse(at2.exception)
+                sb2 = " ".join(m.value for m in at2.sidebar.markdown)
+                self.assertIn("Offline", sb2)
+                # Global yellow FastAPI warning banner MUST NOT appear on Overview
+                self.assertFalse(any("FastAPI backend at" in w.value for w in at2.warning))
+                self.assertTrue(len(at2.error) >= 1)
+                # System Settings displays local troubleshooting info when FastAPI is offline
+                settings_opt2 = next(o for o in at2.sidebar.radio[0].options if "System Settings" in o)
+                at2.sidebar.radio[0].set_value(settings_opt2).run()
+                self.assertTrue(any("currently unreachable" in w.value for w in at2.warning))
 
 
 if __name__ == "__main__":

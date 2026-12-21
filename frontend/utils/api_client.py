@@ -83,9 +83,9 @@ class FactoryAPIClient:
             error=str(error_msg),
         )
 
-    def health(self) -> APIResult:
-        """GET /health"""
-        return self._request("GET", "/health", timeout=3.0)
+    def health(self, timeout: float = 2.0) -> APIResult:
+        """GET /health with a fast timeout so stopped local backends never stall the UI."""
+        return self._request("GET", "/health", timeout=timeout)
 
     def get_sensor_data(
         self,

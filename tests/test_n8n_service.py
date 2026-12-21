@@ -120,19 +120,53 @@ class TestN8nWorkflowService(unittest.TestCase):
         self.assertEqual(st_ok.automation_status, "ready")
         self.assertTrue(st_ok.n8n_reachable)
         self.assertTrue(st_ok.webhook_configured)
+        self.assertEqual(st_ok.workflow_active, "reachable_unverified")
+        self.assertIsNone(st_ok.health_detail)
         # Webhook URL must never appear in status payload
         self.assertNotIn("smart-factory-secret", st_ok.model_dump_json())
 
+        # Webhook configured + n8n offline -> unreachable with secret-free diagnostic
         http_down = MagicMock()
-        http_down.get.side_effect = requests.exceptions.ConnectionError("refused")
+        http_down.get.side_effect = requests.exceptions.ConnectionError(
+            f"refused connecting to {self.config.webhook_url} token={self.config.auth_token}"
+        )
         svc_down = N8nWorkflowService(config=self.config, db=self.db, http_session=http_down)
         st_down = svc_down.get_status()
         self.assertEqual(st_down.automation_status, "n8n_offline")
         self.assertFalse(st_down.n8n_reachable)
+        self.assertTrue(st_down.webhook_configured)
+        self.assertEqual(st_down.workflow_active, "unverified")
+        self.assertIn("connection refused", (st_down.health_detail or "").lower())
+        self.assertNotIn("smart-factory-secret", st_down.health_detail or "")
+        self.assertNotIn("super-secret-webhook-token", st_down.health_detail or "")
+
+        # Timeout & HTTP 503 diagnostics
+        http_to = MagicMock()
+        http_to.get.side_effect = requests.exceptions.ReadTimeout("timed out")
+        st_to = N8nWorkflowService(config=self.config, db=self.db, http_session=http_to).get_status()
+        self.assertFalse(st_to.n8n_reachable)
+        self.assertIn("timed out", (st_to.health_detail or "").lower())
+
+        http_503 = MagicMock()
+        http_503.get.return_value = _fake_response(503, None, "unavailable")
+        st_503 = N8nWorkflowService(config=self.config, db=self.db, http_session=http_503).get_status()
+        self.assertFalse(st_503.n8n_reachable)
+        self.assertIn("503", st_503.health_detail or "")
+
+        # 404 webhook marks workflow_active='inactive' even when /healthz is 200
+        http_404 = MagicMock()
+        http_404.get.return_value = _fake_response(200, {"status": "ok"})
+        http_404.post.return_value = _fake_response(404, None, "not registered")
+        svc_404 = N8nWorkflowService(config=self.config, db=self.db, http_session=http_404)
+        svc_404.trigger_workflow(machine_id="CNC-MILL-01", scenario=ScenarioType.NORMAL)
+        st_404 = svc_404.get_status()
+        self.assertTrue(st_404.n8n_reachable)
+        self.assertEqual(st_404.workflow_active, "inactive")
 
         unconf = N8nWorkflowService(config=N8nConfig(webhook_url=""), db=self.db, http_session=http_ok)
         st_unconf = unconf.get_status()
         self.assertEqual(st_unconf.automation_status, "not_configured")
+        self.assertEqual(st_unconf.workflow_active, "not_configured")
         self.assertFalse(st_unconf.webhook_configured)
 
     def test_normal_warning_and_critical_scenarios(self) -> None:
