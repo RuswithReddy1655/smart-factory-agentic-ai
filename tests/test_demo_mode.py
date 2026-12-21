@@ -116,14 +116,23 @@ class TestPublicDemoModeIsolation(unittest.TestCase):
                     self.assertIn("Unavailable (Demo)", all_md)
                     self.assertIn("UNAVAILABLE (DEMO)", all_md)
                 elif "Human Approval" in opt:
+                    # No real n8n waiting messages or reviewer credentials in Public Demo
+                    self.assertNotIn("Waiting for n8n registration", all_md)
+                    self.assertNotIn("Default Reviewer Credentials", all_md)
+                    self.assertIn("Approval: Demo Pending", all_md)
+                    self.assertIn("Workflow: Simulated", all_md)
+                    self.assertIn("Integration: Disabled in Public Demo", all_md)
+                    self.assertIn("Execution: Simulated", all_md)
+
                     # Real Approve/Reject buttons MUST be disabled in demo mode
                     real_app = next(b for b in at.button if b.key == "btn_approve_demo-act-pending-01")
                     real_rej = next(b for b in at.button if b.key == "btn_reject_demo-act-pending-01")
                     self.assertTrue(real_app.disabled)
                     self.assertTrue(real_rej.disabled)
 
-                    # Preview button updates ONLY temporary session state (no DB/HTTP!)
+                    # Session-only preview button updates temporary session state ONLY
                     preview_btn = next(b for b in at.button if b.key == "btn_demo_approve_demo-act-pending-01")
+                    self.assertEqual(preview_btn.label, "Preview Approval (Session Only)")
                     self.assertFalse(preview_btn.disabled)
                     preview_btn.click().run()
                     self.assertFalse(at.exception)

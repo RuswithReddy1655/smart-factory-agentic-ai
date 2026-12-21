@@ -309,8 +309,6 @@ def _render_reviewed_history(snapshot: DatabaseSnapshot) -> None:
             "status",
             "executed",
             "reviewed_by",
-            "workflow_sync_status",
-            "review_note",
             "reviewed_at",
         ]
     ].head(25).copy()
@@ -318,19 +316,15 @@ def _render_reviewed_history(snapshot: DatabaseSnapshot) -> None:
     display["status"] = display["status"].apply(format_status_label)
     display["executed"] = display["executed"].apply(lambda v: "Executed (Sim)" if v else "Not Executed")
     display["reviewed_by"] = display["reviewed_by"].fillna("—")
-    display["workflow_sync_status"] = display["workflow_sync_status"].fillna("unlinked").apply(format_status_label)
-    display["review_note"] = display["review_note"].fillna("").replace("", "—")
-    display["reviewed_at"] = display["reviewed_at"].apply(format_timestamp)
+    display["reviewed_at"] = display["reviewed_at"].apply(lambda ts: format_timestamp(ts, include_seconds=False))
     display.columns = [
         "Action ID",
-        "Machine ID",
+        "Machine",
         "Decision",
         "Review Outcome",
         "Execution Status",
         "Reviewer",
-        "Workflow Sync",
-        "Review Note",
-        "Reviewed Date",
+        "Reviewed At",
     ]
     st.dataframe(
         display,
@@ -338,16 +332,40 @@ def _render_reviewed_history(snapshot: DatabaseSnapshot) -> None:
         hide_index=True,
         column_config={
             "Action ID": st.column_config.TextColumn(width="small"),
-            "Machine ID": st.column_config.TextColumn(width="small"),
+            "Machine": st.column_config.TextColumn(width="small"),
             "Decision": st.column_config.TextColumn(width="medium"),
             "Review Outcome": st.column_config.TextColumn(width="medium"),
             "Execution Status": st.column_config.TextColumn(width="small"),
             "Reviewer": st.column_config.TextColumn(width="small"),
-            "Workflow Sync": st.column_config.TextColumn(width="medium"),
-            "Review Note": st.column_config.TextColumn(width="large"),
-            "Reviewed Date": st.column_config.TextColumn(width="medium"),
+            "Reviewed At": st.column_config.TextColumn(width="medium"),
         },
     )
+
+    with st.expander("Inspect Reviewed Action Details"):
+        sel_id = st.selectbox(
+            "Select Reviewed Action",
+            options=reviewed["action_id"].astype(str).tolist(),
+            key="ha_history_detail_select",
+        )
+        drow = reviewed[reviewed["action_id"].astype(str) == sel_id].iloc[0]
+        sync_lbl = format_status_label(str(drow.get("workflow_sync_status") or "unlinked"))
+        note_txt = str(drow.get("review_note") or "—") if pd.notna(drow.get("review_note")) and str(drow.get("review_note")).strip() else "—"
+        st.markdown(
+            "".join(
+                [
+                    '<div class="sf-meta-grid-2" style="padding:0.25rem 0;">',
+                    f'<div><div class="sf-meta-label">Full Action ID</div><div class="sf-meta-value sf-mono">{escape_html(sel_id)}</div></div>',
+                    f'<div><div class="sf-meta-label">Workflow Sync Status</div><div class="sf-meta-value">{escape_html(sync_lbl)}</div></div>',
+                    f'<div><div class="sf-meta-label">Created At</div><div class="sf-meta-value sf-mono">{escape_html(format_timestamp(drow.get("created_at")))}</div></div>',
+                    f'<div><div class="sf-meta-label">Executed At</div><div class="sf-meta-value sf-mono">{escape_html(format_timestamp(drow.get("executed_at")))}</div></div>',
+                    '</div>',
+                    f'<div style="font-size:0.82rem;color:var(--sf-text-secondary);margin-top:0.55rem;">'
+                    f'<strong style="color:var(--sf-text-primary);">Review Note:</strong> {escape_html(note_txt)}<br>'
+                    f'<strong style="color:var(--sf-text-primary);">Execution Message:</strong> {escape_html(drow.get("message") or "—")}</div>',
+                ]
+            ),
+            unsafe_allow_html=True,
+        )
 
 
 def render(
@@ -438,20 +456,24 @@ def render(
         _render_reviewed_history(snapshot)
         return
 
-    with st.expander("Default Reviewer Credentials (applied to confirmations below)", expanded=False):
-        rc1, rc2 = st.columns([1.2, 2.2])
-        with rc1:
-            reviewer = st.text_input(
-                "Reviewer Name",
-                value="dashboard_operator",
-                key="approval_reviewer",
-            ).strip() or "dashboard_operator"
-        with rc2:
-            note = st.text_input(
-                "Review Note",
-                value="Reviewed from Smart Factory Dashboard",
-                key="approval_note",
-            )
+    if demo_mode:
+        reviewer = "demo_visitor"
+        note = "Session-only demo preview"
+    else:
+        with st.expander("Default Reviewer Credentials (applied to confirmations below)", expanded=False):
+            rc1, rc2 = st.columns([1.2, 2.2])
+            with rc1:
+                reviewer = st.text_input(
+                    "Reviewer Name",
+                    value="dashboard_operator",
+                    key="approval_reviewer",
+                ).strip() or "dashboard_operator"
+            with rc2:
+                note = st.text_input(
+                    "Review Note",
+                    value="Reviewed from Smart Factory Dashboard",
+                    key="approval_note",
+                )
 
     hq1, hq2 = st.columns([3.8, 1.2])
     with hq1:
@@ -507,21 +529,46 @@ def render(
                     sync_err_txt = str(srow["last_error"])
 
         trigger_id_txt = trigger_id_raw or "—"
-        readiness = _evaluate_review_readiness(
-            has_trigger=bool(trigger_id_raw),
-            sync_status=sync_status,
-            has_resume_callback=has_resume_callback,
-        )
-        can_review = bool(readiness["can_review"])
-        if can_review:
-            ready_ids.add(action_id)
-        sync_label = str(readiness["sync_label"])
-        readiness_label = str(readiness["readiness_label"])
-        readiness_help = str(readiness["help_text"])
+        if demo_mode:
+            can_review = False
+            sync_label = "Simulated"
+            readiness_label = "Demo Preview Only"
+            readiness_help = (
+                "This is a simulated critical action. Real workflow integrations and machine execution are "
+                "disabled in this public demonstration. Use the session-only preview controls to explore the approval experience."
+            )
+            badge_group_html = "".join(
+                [
+                    render_badge("pending_approval", "Approval: Demo Pending"),
+                    render_badge("pending", "Workflow: Simulated"),
+                    render_badge("disabled", "Integration: Disabled in Public Demo"),
+                    render_badge("warning", "Execution: Simulated – Not Executed"),
+                ]
+            )
+        else:
+            readiness = _evaluate_review_readiness(
+                has_trigger=bool(trigger_id_raw),
+                sync_status=sync_status,
+                has_resume_callback=has_resume_callback,
+            )
+            can_review = bool(readiness["can_review"])
+            if can_review:
+                ready_ids.add(action_id)
+            sync_label = str(readiness["sync_label"])
+            readiness_label = str(readiness["readiness_label"])
+            readiness_help = str(readiness["help_text"])
 
-        exec_badge = render_badge("pending_approval", "Execution: Blocked (Not Executed)")
-        sync_badge = render_badge(str(readiness["sync_badge_status"]), f"n8n: {sync_label}")
-        readiness_badge = render_badge(str(readiness["readiness_badge_status"]), readiness_label)
+            exec_badge = render_badge("pending_approval", "Execution: Blocked (Not Executed)")
+            sync_badge = render_badge(str(readiness["sync_badge_status"]), f"n8n: {sync_label}")
+            readiness_badge = render_badge(str(readiness["readiness_badge_status"]), readiness_label)
+            badge_group_html = "".join(
+                [
+                    render_badge("pending_approval", "Approval: Pending"),
+                    readiness_badge,
+                    sync_badge,
+                    exec_badge,
+                ]
+            )
 
         risk_html = (
             f'<span class="sf-mono" style="color:{get_status_color(risk_level)};font-weight:700;">'
@@ -534,6 +581,8 @@ def render(
             if rules
             else '<span style="color:var(--sf-text-muted);">—</span>'
         )
+        corr_label = "Demo Scenario ID" if demo_mode else "Trigger Correlation"
+        corr_value = "Simulated" if demo_mode else trigger_id_txt
 
         st.markdown(
             "".join(
@@ -544,18 +593,13 @@ def render(
                     f' &nbsp;•&nbsp; <span class="sf-mono">{escape_html(machine_id)}</span></span>',
                     f'{render_badge(priority, f"Priority: {priority.upper()}")}',
                     f'</div>',
-                    f'<div class="sf-badge-group">',
-                    f'{render_badge("pending_approval", "Approval: Pending")}',
-                    f'{readiness_badge}',
-                    f'{sync_badge}',
-                    f'{exec_badge}',
-                    f'</div>',
+                    f'<div class="sf-badge-group">{badge_group_html}</div>',
                     f'<div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--sf-accent-cyan);font-weight:700;margin-bottom:0.18rem;">Rule-Based Official Assessment &amp; Decision</div>',
                     f'<div style="font-size:0.93rem;font-weight:650;color:var(--sf-text-primary);margin-bottom:0.55rem;">{escape_html(recommended)}</div>',
                     f'<div class="sf-meta-grid" style="margin-bottom:0.55rem;">',
                     f'<div><div class="sf-meta-label">Risk Score</div><div class="sf-meta-value">{risk_html}</div></div>',
-                    f'<div><div class="sf-meta-label">Human Approval Status</div><div class="sf-meta-value" style="color:{COLORS["warning"]};">{"Pending (Mandatory)" if req_approval else "Not Required"}</div></div>',
-                    f'<div><div class="sf-meta-label">Trigger Correlation</div><div class="sf-meta-value sf-mono">{escape_html(trigger_id_txt)}</div></div>',
+                    f'<div><div class="sf-meta-label">Human Approval Status</div><div class="sf-meta-value" style="color:{COLORS["warning"]};">{"Demo Pending" if demo_mode else ("Pending (Mandatory)" if req_approval else "Not Required")}</div></div>',
+                    f'<div><div class="sf-meta-label">{corr_label}</div><div class="sf-meta-value sf-mono">{escape_html(corr_value)}</div></div>',
                     f'<div><div class="sf-meta-label">Created (UTC)</div><div class="sf-meta-value sf-mono">{escape_html(created_ts)}</div></div>',
                     f'</div>',
                     f'<div style="font-size:0.8rem;color:var(--sf-text-secondary);margin-bottom:0.45rem;line-height:1.45;">'
@@ -567,13 +611,16 @@ def render(
             ),
             unsafe_allow_html=True,
         )
-        if sync_err_txt:
-            st.error(f"n8n Sync Error: {sync_err_txt}")
-        elif not can_review and readiness_help:
-            if sync_status in {"sync_failed", "expired"}:
-                st.error(readiness_help)
-            else:
-                st.info(readiness_help)
+        if demo_mode:
+            st.info(readiness_help)
+        else:
+            if sync_err_txt:
+                st.error(f"n8n Sync Error: {sync_err_txt}")
+            elif not can_review and readiness_help:
+                if sync_status in {"sync_failed", "expired"}:
+                    st.error(readiness_help)
+                else:
+                    st.info(readiness_help)
 
         if not snapshot.ai_insights.empty and "action_id" in snapshot.ai_insights.columns:
             ai_match = snapshot.ai_insights[snapshot.ai_insights["action_id"] == action_id]
@@ -649,8 +696,7 @@ def render(
             dp1, dp2, _ = st.columns([1.45, 1.45, 2.1])
             with dp1:
                 if st.button(
-                    "🧪 Preview Demo Approve (Session Only)",
-                    disabled=not can_review,
+                    "Preview Approval (Session Only)",
                     width="stretch",
                     key=f"btn_demo_approve_{action_id}",
                 ):
@@ -663,8 +709,7 @@ def render(
                     st.rerun()
             with dp2:
                 if st.button(
-                    "🧪 Preview Demo Reject (Session Only)",
-                    disabled=not can_review,
+                    "Preview Rejection (Session Only)",
                     width="stretch",
                     key=f"btn_demo_reject_{action_id}",
                 ):
@@ -675,6 +720,10 @@ def render(
                         note=note,
                     )
                     st.rerun()
+            st.caption(
+                "These previews demonstrate approval and rejection interactions using temporary session state. "
+                "They do not modify the database or trigger backend, n8n, Slack or machine actions."
+            )
 
         st.markdown("<div style='height:0.5rem'></div>", unsafe_allow_html=True)
 
